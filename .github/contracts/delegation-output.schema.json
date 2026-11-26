@@ -1,0 +1,294 @@
+{
+  "type": "object",
+  "properties": {
+    "contractVersion": {
+      "const": "2.0"
+    },
+    "requirementId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "taskId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "agent": {
+      "enum": [
+        "java",
+        "nodejs",
+        "angular",
+        "liquibase"
+      ]
+    },
+    "status": {
+      "enum": [
+        "ANALYZED",
+        "IMPLEMENTED",
+        "VERIFIED",
+        "BLOCKED"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "details": {
+      "type": "object"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "findingId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "classification": {
+            "enum": [
+              "APPROVED_DECISION",
+              "PROPOSAL",
+              "OBSERVATION",
+              "PENDING_DECISION",
+              "RISK",
+              "BLOCKER"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1
+          },
+          "decisionRef": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          }
+        },
+        "required": [
+          "findingId",
+          "classification",
+          "content",
+          "decisionRef"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "classification": {
+                  "const": "APPROVED_DECISION"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "decisionRef": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "decisionRef": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "receivedReferences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sourceTaskId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceAgent": {
+            "enum": [
+              "java",
+              "nodejs",
+              "angular",
+              "liquibase"
+            ]
+          },
+          "findingId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "ACKNOWLEDGED",
+              "CONFLICT"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceTaskId",
+          "sourceAgent",
+          "findingId",
+          "status",
+          "note"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "modifiedFiles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*[?*\\[\\]])[^\\x00-\\x1f]+$"
+      }
+    },
+    "validations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "commandOrMethod": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "NOT_RUN",
+              "BLOCKED"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "commandOrMethod",
+          "status",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "externalImpacts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "pendingDecisions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "accessViolations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "contractVersion",
+    "requirementId",
+    "taskId",
+    "agent",
+    "status",
+    "summary",
+    "details",
+    "findings",
+    "receivedReferences",
+    "modifiedFiles",
+    "validations",
+    "externalImpacts",
+    "pendingDecisions",
+    "risks",
+    "blockers",
+    "accessViolations"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ANALYZED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "modifiedFiles": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "BLOCKED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blockers": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "accessViolations": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "BLOCKED"
+          }
+        }
+      }
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
