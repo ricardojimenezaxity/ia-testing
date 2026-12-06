@@ -1,0 +1,114 @@
+{
+  "name": "archetype",
+  "version": "1.0.0",
+  "description": "Arquetipo NodeJs Microservicio",
+  "main": "index.js",
+  "engines": {
+    "node": ">=26.13.0 <27"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "tsc && node ./build/src/config/server/index.js",
+    "test": "mocha --exit",
+    "coverage": "nyc mocha --exit",
+    "tsc": "tsc",
+    "docs": "swagger-jsdoc -d swaggerDef.js -o swagger.json \"src/**/*.ts\""
+  },
+  "author": "Arquitectura Axity",
+  "license": "ISC",
+  "dependencies": {
+    "@opentelemetry/api": "1.9.1",
+    "compression": "^1.7.4",
+    "cookie-parser": "^1.4.5",
+    "cors": "^2.8.5",
+    "dotenv": "^8.2.0",
+    "elastic-apm-node": "4.19.0",
+    "express": "^4.17.1",
+    "helmet": "^4.1.1",
+    "kafkajs": "^1.12.0",
+    "lodash": "^4.17.21",
+    "pg": "^8.3.3",
+    "pg-hstore": "^2.3.3",
+    "reflect-metadata": "^0.1.13",
+    "sequelize": "^6.37.5",
+    "sequelize-typescript": "^2.1.6",
+    "winston": "^3.7.2",
+    "winston-elasticsearch": "0.19.0",
+    "swagger-ui-express": "4.6.3"
+  },
+  "devDependencies": {
+    "@istanbuljs/nyc-config-typescript": "^1.0.1",
+    "@types/chai": "^4.2.12",
+    "@types/compression": "1.8.1",
+    "@types/cookie-parser": "^1.4.2",
+    "@types/cors": "^2.8.7",
+    "@types/debug": "^4.1.5",
+    "@types/express": "4.17.25",
+    "@types/helmet": "0.0.48",
+    "@types/lodash": "^4.14.181",
+    "@types/mocha": "^8.0.3",
+    "@types/node": "26.6.11",
+    "@types/swagger-jsdoc": "^6.0.4",
+    "@types/swagger-ui-express": "^4.1.7",
+    "@types/validator": "^13.1.0",
+    "chai": "^4.2.0",
+    "mocha": "12.0.3",
+    "nyc": "18.0.0",
+    "openapi-types": "12.1.3",
+    "source-map-support": "^0.5.19",
+    "sqlite3": "6.0.1",
+    "swagger-jsdoc": "6.3.0",
+    "ts-node": "^10.9.2",
+    "typescript": "5.6.3"
+  },
+  "overrides": {
+    "@opentelemetry/api": "$@opentelemetry/api",
+    "elastic-apm-node": "$elastic-apm-node",
+    "glob": "14.0.6",
+    "minimatch": "11.0.10",
+    "rimraf": "6.1.4",
+    "uuid": "11.1.1",
+    "lodash.omit": "4.18.0",
+    "tar": "8.1.3"
+  },
+  "mocha": {
+    "require": [
+      "ts-node/register",
+      "source-map-support/register"
+    ],
+    "recursive": true,
+    "spec": "tests/**"
+  },
+  "nyc": {
+    "extends": "@istanbuljs/nyc-config-typescript",
+    "include": [
+      "src/facade/**/*.ts",
+      "src/facade/*.ts",
+      "src/services/**/*.ts",
+      "src/services/*.ts"
+    ],
+    "extension": [
+      ".ts"
+    ],
+    "exclude": [
+      "src/facade/index.ts",
+      "src/facade/**/index.ts"
+    ],
+    "require": [
+      "ts-node/register"
+    ],
+    "reporter": [
+      "text",
+      "text-summary",
+      "html",
+      "lcov"
+    ],
+    "sourceMap": true,
+    "instrument": true,
+    "all": true
+  },
+  "allowScripts": {
+    "sqlite3@6.0.1": true,
+    "@scarf/scarf": false
+  }
+}

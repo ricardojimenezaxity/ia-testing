@@ -1,5 +1,5 @@
 ---
-applyTo: "**/mcp/**,**/*mcp*.ts,**/*mcp*.json,**/ai-agent-service/**"
+applyTo: "**/mcp/**,**/*mcp*.ts,**/*mcp*.json,Backend/aiagent-service/**"
 ---
 # Model Context Protocol Engineering Standards
 

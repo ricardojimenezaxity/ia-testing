@@ -1,5 +1,5 @@
 ---
-applyTo: "**/ai-agent-service/**,**/agents-runtime/**,**/prompts/**,**/*agent*.ts"
+applyTo: "Backend/aiagent-service/**,**/agents-runtime/**,**/prompts/**,**/*agent*.ts"
 ---
 # AI Agent Engineering and Governance Standards
 

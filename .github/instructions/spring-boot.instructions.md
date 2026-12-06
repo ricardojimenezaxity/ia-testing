@@ -7,12 +7,12 @@ applyTo: "**/*.java,**/pom.xml,**/application*.yml,**/application*.yaml,**/appli
 Complementar java.instructions.md y openapi-ddd.instructions.md para microservicios Spring Boot. Aplicar únicamente a componentes Spring Boot; no imponer estas reglas a otros proyectos por coincidencia de rutas. Consultar postgresql.instructions.md y liquibase.instructions.md para persistencia, y kafka.instructions.md cuando exista y aplique. Las decisiones de arquitectura y contratos aprobados son vinculantes; reportar conflictos, no resolverlos unilateralmente. Documentación en español, identificadores técnicos en inglés conforme al gobierno del proyecto.
 
 ## SB-001 — Plataforma y dependencias
-- Respetar versiones aprobadas. Para QA Automation Hub: Java 21 y Spring Boot 4.1.0. Verificar disponibilidad, compatibilidad del BOM, plugins, librerías y herramientas antes de implementar; reportar incompatibilidad sin sustituir versiones.
+- Respetar versiones aprobadas. Para QA Automation Hub: Java 21 y Spring Boot 4.2.0; conservar Spring Data JPA/Hibernate, Dozer, Springdoc, JUnit, Mockito y JaCoCo y las versiones/dependencias existentes. Validar compatibilidad del BOM, plugins, librerías y herramientas durante la implementación de cada componente; reportar incompatibilidad sin downgrade ni sustituciones no autorizadas.
 - Usar Maven y Maven Wrapper cuando estén aprobados. Gestionar versiones mediante BOM de Spring Boot; evitar sobrescribirlas sin justificación. Usar dependencias Jakarta compatibles con el framework; no mezclar APIs incompatibles.
 - Incorporar solo dependencias necesarias; justificar cambios, revisar vulnerabilidades y licencias según política. No asumir versiones concretas de JUnit, Mockito o Testcontainers fuera de la línea base compatible.
 
 ## SB-002 — Arquitectura y paquetes
-- Seguir arquitectura aprobada; no imponer DDD completo a cada servicio ni importar estructuras de otros proyectos. Cuando aplique DDD, separar dominio, aplicación e infraestructura según openapi-ddd.instructions.md.
+- Seguir arquitectura aprobada; en QA Automation Hub conservar los módulos commons, model, persistence, service, facade, api y coverage-module y el patrón Controller → Facade → Service → Repository. Aplicar separación de responsabilidades dentro de esa estructura; no imponer otra arquitectura o DDD completo ni regenerar proyectos o eliminar módulos sin justificación y autorización.
 - Controladores como adaptadores HTTP; casos de uso coordinan operaciones; dominio contiene invariantes; adaptadores implementan acceso externo. No acceder a repositorios desde controladores.
 - Preferir inyección por constructor y dependencias explícitas. Evitar ciclos, servicios genéricos sin propósito y lógica de negocio en configuración o mapeadores.
 - No compartir entidades JPA entre servicios ni acceder directamente a esquemas ajenos.

@@ -26,6 +26,11 @@ engineering rules.
 
 ## Architecture
 
+- In QA Automation Hub, preserve the existing Maven modules (commons,
+  model, persistence, service, facade, api and coverage-module) and the
+  Controller → Facade → Service → Repository pattern. Apply separation
+  of responsibilities within that structure, without regenerating projects
+  or replacing frameworks without justification and developer authorization.
 - Identify the existing architecture before coding.
 - Preserve module and package boundaries.
 - Keep business logic separate from infrastructure.

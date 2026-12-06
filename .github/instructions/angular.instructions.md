@@ -6,7 +6,7 @@ applyTo: "frontend/qa-portal/**"
 These rules complement repository governance and approved architecture and HTTP contracts. They do not authorize implementation, dependency installation or contract changes. Apply explicitly when relevant, even outside the automatic file matching scope. Resolve conflicts through the orchestrator. Code identifiers are English; project documentation is Spanish.
 
 ## NG-001 — Platform and dependencies
-- Angular 21 is the approved baseline; use compatible Angular CLI, Node.js and TypeScript versions verified against official compatibility requirements before initialization. Node.js 24 LTS is the approved project runtime baseline, not proof of compatibility with every tool.
+- Angular 21 is the approved frontend baseline; use compatible Angular CLI, Node.js and TypeScript versions verified against official compatibility requirements before initialization. The frontend may use an independent Node.js version; backend Node.js 26.13.0 and TypeScript 5.6.3 are not frontend requirements.
 - Keep Angular packages aligned; commit the approved lockfile and use reproducible installation. Do not select UI, state, OIDC or test libraries without justification and approval. Avoid unnecessary dependencies; assess security and maintenance.
 
 ## NG-002 — Feature architecture

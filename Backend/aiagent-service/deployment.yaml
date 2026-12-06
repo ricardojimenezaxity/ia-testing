@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: aiagent-service
+  labels:
+    app: aiagent-service
+spec:
+  type: NodePort
+  ports:
+  - port: 9100
+    protocol: TCP
+    targetPort: 9100
+    nodePort: 30007
+  selector:
+    app: aiagent-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aiagent-service
+  namespace: default
+  labels:
+    app: aiagent-service
+spec:
+  replicas: 15
+  selector:
+    matchLabels:
+      app: aiagent-service
+  template:
+    metadata:
+      labels:
+        app: aiagent-service
+    spec:
+      containers:
+      - name: aiagent-service
+        image: lgracia/dev:aiagent-service 
+        imagePullPolicy: Always
+        resources:
+          limits:
+            cpu: 200m
+            memory: 756Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        env:
+        - name: NODE_ENV
+          value: development
+        ports:
+        - containerPort: 9100

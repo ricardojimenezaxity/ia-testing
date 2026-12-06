@@ -24,6 +24,12 @@ Support both new and existing projects.
 
 ## Domain-Driven Design
 
+In QA Automation Hub, preserve the existing Maven modules (commons,
+model, persistence, service, facade, api and coverage-module) and the
+Controller → Facade → Service → Repository pattern. Apply the following
+separation of responsibilities within that structure; it does not authorize
+reorganizing the archetypes into a different architecture.
+
 - Identify domain concepts and business rules.
 - Do not assume an endpoint equals an aggregate.
 - Separate domain, application and infrastructure.

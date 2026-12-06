@@ -6,12 +6,12 @@ applyTo: "**/*.ts,**/*.mts,**/*.cts,**/*.js,**/*.mjs,**/*.cjs,**/package.json,**
 Aplicar a componentes backend Node.js; no imponer estas reglas de arquitectura a Angular. Complementar AGENTS.md y los estándares MCP, IA y Kafka cuando correspondan.
 
 ## NJ-001 — Plataforma y dependencias
-- Respetar la versión aprobada de Node.js (24 LTS en QA Automation Hub); comprobar compatibilidad de TypeScript, SDK y runtime. No sustituir versiones unilateralmente.
+- En el backend de QA Automation Hub conservar Node.js 26.13.0 y TypeScript 5.6.3, Express, Sequelize, KafkaJS, Winston, Mocha, Chai y NYC y las versiones/dependencias existentes. Validar compatibilidad de SDK y runtime durante la implementación; no realizar downgrade ni sustituir frameworks sin justificación y autorización. Angular usa una versión Node.js independiente y compatible.
 - Usar npm y lockfile versionado cuando sea la herramienta aprobada; instalaciones reproducibles con npm ci cuando exista lockfile. No editarlo manualmente. Justificar dependencias y revisar licencias y vulnerabilidades.
 - Definir engines y scripts reproducibles. Elegir ESM o CommonJS según compatibilidad aprobada; no mezclar sin necesidad. No introducir frameworks sin justificación.
 
 ## NJ-002 — Arquitectura
-- Separar casos de uso, políticas de ejecución, puertos y adaptadores externos. Mantener dominio independiente de SDK, Kafka y transporte HTTP.
+- Conservar la estructura de Backend/aiagent-service/ (API, fachada, servicios, modelos y configuración). Separar responsabilidades de ejecución, políticas e integraciones dentro de ella, sin imponer una reorganización de puertos y adaptadores ni sustituir la arquitectura del arquetipo.
 - Preferir composición, dependencias explícitas y módulos pequeños. No crear abstracciones sin utilidad. Preservar contratos y estructura existentes.
 - En proyectos nuevos proponer estructura antes de implementarla. Identificadores en inglés, documentación en español según gobierno del repositorio.
 
