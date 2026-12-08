@@ -1,0 +1,1 @@
+{"schemaVersion":1,"executionId":"luis-positive","caseId":"luis","environmentId":"synthetic","instructions":"Visita la página permitida y utiliza el formulario para enviar el nombre Luis.","expected":[{"kind":"semanticTextEquals","target":{"role":"status","occurrence":"unique"},"value":"Hola, Luis."}]}

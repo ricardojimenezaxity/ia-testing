@@ -1,0 +1,5 @@
+FROM node:26.13.0-bookworm-slim
+WORKDIR /fixture
+COPY --chown=1000:1000 mcp/playwright-mcp/fixture/ ./
+USER 1000:1000
+CMD ["node", "server.cjs"]

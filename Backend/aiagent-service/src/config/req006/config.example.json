@@ -1,0 +1,17 @@
+{
+  "profile": "req006",
+  "mode": "MOCK",
+  "runId": "00000000-0000-4000-8000-000000000001",
+  "environmentId": "00000000-0000-4000-8000-000000000002",
+  "targetUrl": "http://test-fixture:8080/",
+  "mcpEndpoint": "http://playwright-mcp:8931/mcp",
+  "evidenceUrl": "https://gateway.example/evidence/",
+  "bindAddress": "172.20.0.2",
+  "port": 3000,
+  "evidenceAuth": {
+    "type": "oauth2-client-credentials",
+    "tokenEndpoint": "https://identity.example/realms/REPLACE/protocol/openid-connect/token",
+    "clientId": "REPLACE-node-evidence",
+    "clientSecretFile": "/run/req006/secrets/node-evidence"
+  }
+}

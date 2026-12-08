@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": false,
+    "rootDir": ".",
+    "outDir": ".tmp/req001/build",
+    "types": ["node", "mocha"],
+    "sourceMap": true
+  },
+  "include": ["src/services/mcp-validation/**/*.ts", "tests/mcp-validation/**/*.ts"]
+}

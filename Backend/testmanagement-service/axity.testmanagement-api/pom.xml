@@ -9,6 +9,25 @@
   <artifactId>testmanagement-api</artifactId>
 
   <dependencies>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId></dependency>
+    <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
+    <!-- POI 6 requires BoundedInputStream.builder; Dozer's older transitive IO
+         otherwise wins at this module's dependency depth (NoSuchMethodError). -->
+    <dependency>
+      <groupId>commons-io</groupId>
+      <artifactId>commons-io</artifactId>
+      <version>2.22.0</version>
+    </dependency>
+    <!-- Activación de Liquibase exclusiva del perfil req003; versión del BOM Boot. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-liquibase</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
     <dependency>
       <groupId>com.axity</groupId>
       <artifactId>testmanagement-facade</artifactId>

@@ -1,0 +1,13 @@
+# TEST ONLY: signed JWT/JWKS and OAuth fixture, NOT Keycloak or browser login.
+services:
+  egress-proxy:
+    networks: !override [identity-client, test-identity]
+  test-issuer:
+    extends: {file: compose.req007.yaml, service: driver}
+    networks: !override [test-identity, identity-client]
+    command: [/bin/sh, -c, "while [ ! -f /run/req007/ready ]; do sleep 1; done; exec node /run/req007/test-issuer.cjs"]
+networks:
+  test-identity:
+    internal: true
+    driver: bridge
+    driver_opts: {com.docker.network.bridge.gateway_mode_ipv4: isolated}

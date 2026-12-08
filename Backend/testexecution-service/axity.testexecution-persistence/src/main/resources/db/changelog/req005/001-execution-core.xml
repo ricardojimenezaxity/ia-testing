@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd"
+                   logicalFilePath="db/changelog/req005/001-execution-core.xml">
+
+    <!-- PostgreSQL 18. Metadatos Liquibase en public; dominio siempre calificado.
+         UUID asignados por aplicacion. Sin seeds, roles, triggers ni FK externas.
+         Recuperacion hacia delante mediante nuevos changesets; conservar filas
+         e identidades. No ejecutar rollback automatico: las inversiones nativas
+         de createTable/createIndex pueden borrar datos. Restaurar una copia
+         consistente solo mediante procedimiento autorizado y reconciliar outbox
+         sin repetir navegaciones. Un rollback seguro no se ofrece aqui. -->
+    <changeSet id="req005000schema" author="qa-automation-hub">
+        <preConditions onFail="HALT" onError="HALT">
+            <dbms type="postgresql"/>
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM pg_catalog.pg_namespace WHERE nspname = 'execution'</sqlCheck>
+        </preConditions>
+        <comment>Esquema propietario nuevo; detener ante esquema existente no registrado.</comment>
+        <!-- createSchema no esta disponible como cambio nativo Community. -->
+        <sql dbms="postgresql">CREATE SCHEMA execution;</sql>
+    </changeSet>
+
+    <changeSet id="req005001execution" author="qa-automation-hub">
+        <preConditions onFail="HALT" onError="HALT">
+            <dbms type="postgresql"/>
+            <sqlCheck expectedResult="1">SELECT COUNT(*) FROM pg_catalog.pg_namespace WHERE nspname = 'execution'</sqlCheck>
+            <not><tableExists schemaName="execution" tableName="execution"/></not>
+        </preConditions>
+        <comment>Un caso y un intento fijo por solicitud idempotente; snapshot y resultados flexibles acotados.</comment>
+        <createTable schemaName="execution" tableName="execution">
+            <column name="id" type="uuid">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_execution"/>
+            </column>
+            <column name="project_id" type="uuid"><constraints nullable="false"/></column>
+            <column name="app_id" type="uuid"><constraints nullable="false"/></column>
+            <column name="case_id" type="uuid"><constraints nullable="false"/></column>
+            <column name="environment_id" type="uuid"><constraints nullable="false"/></column>
+            <column name="request_key" type="varchar(80)"><constraints nullable="false"/></column>
+            <column name="request_hash" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="expected_case_revision" type="integer"/>
+            <column name="snapshot_json" type="jsonb"><constraints nullable="false"/></column>
+            <column name="status" type="varchar(24)"><constraints nullable="false"/></column>
+            <column name="verdict" type="varchar(16)"/>
+            <column name="version" type="bigint" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="CURRENT_TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="CURRENT_TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="started_at" type="timestamptz"/>
+            <column name="finished_at" type="timestamptz"/>
+            <column name="ready" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="dispatched" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="attempt_id" type="uuid"><constraints nullable="false"/></column>
+            <column name="node_instance_id" type="uuid"/>
+            <column name="owner_id" type="uuid"/>
+            <column name="lease_until" type="timestamptz"/>
+            <column name="fence" type="bigint" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="progress_json" type="jsonb"/>
+            <column name="result_json" type="jsonb"/>
+            <column name="error_code" type="varchar(80)"/>
+        </createTable>
+        <addUniqueConstraint schemaName="execution" tableName="execution" columnNames="project_id,request_key"
+                             constraintName="uq_execution_project_request_key"/>
+        <addUniqueConstraint schemaName="execution" tableName="execution" columnNames="attempt_id"
+                             constraintName="uq_execution_attempt_id"/>
+        <!-- CHECK requiere SQL en Community. Limites sobre representacion JSONB
+             normalizada UTF-8, no sobre tamano fisico TOAST ni bytes HTTP.
+             La aplicacion valida contenido, URLs, revisiones y referencias Evidence.
+             updated_at/version/fence y las transiciones son responsabilidad Java;
+             ni DEFAULT ni CHECK evitan escrituras de un propietario obsoleto. -->
+        <sql dbms="postgresql"><![CDATA[
+            ALTER TABLE execution.execution
+                ADD CONSTRAINT ck_execution_request_key
+                    CHECK (request_key ~ '^[a-zA-Z0-9_-]{1,80}$'),
+                ADD CONSTRAINT ck_execution_request_hash
+                    CHECK (request_hash ~ '^[0-9a-f]{64}$'),
+                ADD CONSTRAINT ck_execution_expected_revision
+                    CHECK (expected_case_revision IS NULL OR expected_case_revision > 0),
+                ADD CONSTRAINT ck_execution_snapshot_json
+                    CHECK (jsonb_typeof(snapshot_json) = 'object'
+                        AND octet_length(convert_to(snapshot_json::text, 'UTF8')) <= 131072),
+                ADD CONSTRAINT ck_execution_status
+                    CHECK (status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED', 'COMPLETED', 'CANCELLED', 'ERROR')),
+                ADD CONSTRAINT ck_execution_verdict
+                    CHECK (verdict IS NULL OR verdict IN ('PASSED', 'FAILED', 'ERROR', 'BLOCKED')),
+                ADD CONSTRAINT ck_execution_version CHECK (version >= 0),
+                ADD CONSTRAINT ck_execution_fence CHECK (fence >= 0),
+                ADD CONSTRAINT ck_execution_finished_at
+                    CHECK (status NOT IN ('COMPLETED', 'CANCELLED', 'ERROR') OR finished_at IS NOT NULL),
+                ADD CONSTRAINT ck_execution_progress_json
+                    CHECK (progress_json IS NULL OR (jsonb_typeof(progress_json) = 'object'
+                        AND octet_length(convert_to(progress_json::text, 'UTF8')) <= 262144)),
+                ADD CONSTRAINT ck_execution_result_json
+                    CHECK (result_json IS NULL OR (jsonb_typeof(result_json) = 'object'
+                        AND octet_length(convert_to(result_json::text, 'UTF8')) <= 262144)),
+                ADD CONSTRAINT ck_execution_error_code
+                    CHECK (error_code IS NULL OR error_code ~ '^[A-Z][A-Z0-9_]{0,79}$');
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="req005002outbox" author="qa-automation-hub">
+        <preConditions onFail="HALT" onError="HALT">
+            <dbms type="postgresql"/>
+            <tableExists schemaName="execution" tableName="execution"/>
+            <not><tableExists schemaName="execution" tableName="outbox"/></not>
+        </preConditions>
+        <comment>Un evento requested por ejecucion; id es eventId estable. ACK Kafka precede published.</comment>
+        <createTable schemaName="execution" tableName="outbox">
+            <column name="id" type="uuid">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_outbox"/>
+            </column>
+            <column name="execution_id" type="uuid"><constraints nullable="false"/></column>
+            <column name="project_id" type="uuid"><constraints nullable="false"/></column>
+            <column name="schema_version" type="integer" defaultValueNumeric="1"><constraints nullable="false"/></column>
+            <column name="published" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="CURRENT_TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="published_at" type="timestamptz"/>
+            <column name="attempts" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint schemaName="execution" tableName="outbox" columnNames="execution_id"
+                             constraintName="uq_outbox_execution_id"/>
+        <addForeignKeyConstraint baseTableSchemaName="execution" baseTableName="outbox" baseColumnNames="execution_id"
+                                 referencedTableSchemaName="execution" referencedTableName="execution" referencedColumnNames="id"
+                                 constraintName="fk_outbox_execution" onDelete="RESTRICT" onUpdate="RESTRICT"/>
+        <!-- El payload v1 se construye desde estas columnas, sin snapshot ni secretos.
+             project_id debe coincidir con la ejecucion en la transaccion Java.
+             attempts cuenta publicaciones Kafka, nunca reintentos del navegador. -->
+        <sql dbms="postgresql"><![CDATA[
+            ALTER TABLE execution.outbox
+                ADD CONSTRAINT ck_outbox_schema_version CHECK (schema_version = 1),
+                ADD CONSTRAINT ck_outbox_attempts CHECK (attempts >= 0),
+                ADD CONSTRAINT ck_outbox_published_at
+                    CHECK ((published AND published_at IS NOT NULL)
+                        OR (NOT published AND published_at IS NULL));
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="req005003history" author="qa-automation-hub">
+        <preConditions onFail="HALT" onError="HALT">
+            <dbms type="postgresql"/>
+            <tableExists schemaName="execution" tableName="execution"/>
+            <not><tableExists schemaName="execution" tableName="history"/></not>
+        </preConditions>
+        <comment>Historial append-only por aplicacion; secuencia asignada en la transaccion de la ejecucion.</comment>
+        <createTable schemaName="execution" tableName="history">
+            <column name="id" type="uuid">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_history"/>
+            </column>
+            <column name="execution_id" type="uuid"><constraints nullable="false"/></column>
+            <column name="sequence" type="bigint"><constraints nullable="false"/></column>
+            <column name="status" type="varchar(24)"><constraints nullable="false"/></column>
+            <column name="verdict" type="varchar(16)"/>
+            <column name="detail_code" type="varchar(80)"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="CURRENT_TIMESTAMP"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint schemaName="execution" tableName="history" columnNames="execution_id,sequence"
+                             constraintName="uq_history_execution_sequence"/>
+        <addForeignKeyConstraint baseTableSchemaName="execution" baseTableName="history" baseColumnNames="execution_id"
+                                 referencedTableSchemaName="execution" referencedTableName="execution" referencedColumnNames="id"
+                                 constraintName="fk_history_execution" onDelete="RESTRICT" onUpdate="RESTRICT"/>
+        <sql dbms="postgresql"><![CDATA[
+            ALTER TABLE execution.history
+                ADD CONSTRAINT ck_history_sequence CHECK (sequence > 0),
+                ADD CONSTRAINT ck_history_status
+                    CHECK (status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED', 'COMPLETED', 'CANCELLED', 'ERROR')),
+                ADD CONSTRAINT ck_history_verdict
+                    CHECK (verdict IS NULL OR verdict IN ('PASSED', 'FAILED', 'ERROR', 'BLOCKED')),
+                ADD CONSTRAINT ck_history_detail_code
+                    CHECK (detail_code IS NULL OR detail_code ~ '^[A-Z][A-Z0-9_]{0,79}$');
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="req005004indexes" author="qa-automation-hub">
+        <preConditions onFail="HALT" onError="HALT">
+            <dbms type="postgresql"/>
+            <tableExists schemaName="execution" tableName="execution"/>
+            <tableExists schemaName="execution" tableName="outbox"/>
+            <tableExists schemaName="execution" tableName="history"/>
+            <not><indexExists schemaName="execution" indexName="ix_execution_project_created_id"/></not>
+            <not><indexExists schemaName="execution" indexName="ix_execution_status_ready_created"/></not>
+            <not><indexExists schemaName="execution" indexName="ix_outbox_published_created"/></not>
+        </preConditions>
+        <comment>Listado de proyecto estable; adquisicion durable; barrido outbox. UNIQUE cubre FK e historial ordenado.</comment>
+        <createIndex schemaName="execution" tableName="execution" indexName="ix_execution_project_created_id">
+            <column name="project_id"/><column name="created_at"/><column name="id"/>
+        </createIndex>
+        <createIndex schemaName="execution" tableName="execution" indexName="ix_execution_status_ready_created">
+            <column name="status"/><column name="ready"/><column name="created_at"/>
+        </createIndex>
+        <createIndex schemaName="execution" tableName="outbox" indexName="ix_outbox_published_created">
+            <column name="published"/><column name="created_at"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,199 @@
+openapi: 3.1.0
+info:
+  title: QA Automation Hub - Test Execution
+  version: 1.0.0
+  description: >-
+    Formalización de la API pública execution-v1.md para REQ-006.
+    Perfil autenticado: bearer obligatorio, usuarios válidos acceden a todos los proyectos.
+    El perfil aislado REQ-005 previo no se publica por el gateway del portal.
+servers:
+  - url: /execution
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/projects/{projectId}/executions:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    post:
+      operationId: createExecution
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[a-zA-Z0-9_-]{1,80}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [applicationId, caseId, environmentId]
+              properties:
+                applicationId: { type: string, format: uuid }
+                caseId: { type: string, format: uuid }
+                environmentId: { type: string, format: uuid }
+                expectedCaseRevision: { type: integer, minimum: 1 }
+      responses:
+        '202':
+          description: Solicitud durable aceptada; no implica prueba iniciada ni aprobada.
+          headers:
+            Location: { schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Execution' }
+        '200':
+          description: Repetición equivalente, misma ejecución y snapshot.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Execution' }
+        default: { $ref: '#/components/responses/Error' }
+    get:
+      operationId: listExecutions
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/Status' }
+      responses:
+        '200':
+          description: Orden createdAt,id, ámbito proyecto indicado.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMetadata'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/Execution' } }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/executions/{executionId}:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ExecutionId'
+    get:
+      operationId: getExecution
+      responses:
+        '200':
+          description: Estado actual, veredicto independiente y referencias.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Execution' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/executions/{executionId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ExecutionId'
+    post:
+      operationId: cancelExecution
+      responses:
+        '202':
+          description: Cancelación solicitada, aún no confirmada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Execution' }
+        '200':
+          description: Ya terminal o cancelada; no sobrescribe resultado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Execution' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/executions/{executionId}/history:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ExecutionId'
+    get:
+      operationId: getExecutionHistory
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Secuencia ascendente de transiciones, no log de prompts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMetadata'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [sequence, status, createdAt]
+                          properties:
+                            sequence: { type: integer, format: int64, minimum: 1 }
+                            status: { $ref: '#/components/schemas/Status' }
+                            verdict: { $ref: '#/components/schemas/Verdict' }
+                            detailCode: { type: [string, 'null'] }
+                            createdAt: { type: string, format: date-time }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    ExecutionId: { name: executionId, in: path, required: true, schema: { type: string, format: uuid } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+    Size: { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+  responses:
+    Error:
+      description: >-
+        400 entrada, 401 token ausente/inválido, 403 permiso técnico insuficiente,
+        404 ámbito, 409 conflicto, 422 no soportado, 502 dependencia, 500 interno.
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [type, title, status, detail]
+            properties:
+              type: { type: string, format: uri-reference }
+              title: { type: string }
+              status: { type: integer }
+              detail: { type: string }
+              instance: { type: string, format: uri-reference }
+  schemas:
+    Status: { type: string, enum: [QUEUED, RUNNING, CANCEL_REQUESTED, COMPLETED, CANCELLED, ERROR] }
+    Verdict: { type: [string, 'null'], enum: [PASSED, FAILED, ERROR, BLOCKED, null] }
+    PageMetadata:
+      type: object
+      required: [items, page, size, totalElements, totalPages]
+      properties:
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalElements: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    Execution:
+      type: object
+      required: [id, projectId, applicationId, caseId, environmentId, snapshot, status, evidence, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        applicationId: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        environmentId: { type: string, format: uuid }
+        snapshot: { type: object, additionalProperties: true }
+        status: { $ref: '#/components/schemas/Status' }
+        verdict: { $ref: '#/components/schemas/Verdict' }
+        progress: { type: [object, 'null'], additionalProperties: true }
+        result: { type: [object, 'null'], additionalProperties: true }
+        evidence:
+          type: array
+          items:
+            type: object
+            required: [id, projectId, executionId, caseId, sha256, sizeBytes, mediaType, state]
+            properties:
+              id: { type: string, format: uuid }
+              projectId: { type: string, format: uuid }
+              executionId: { type: string, format: uuid }
+              caseId: { type: string, format: uuid }
+              sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+              sizeBytes: { type: integer, minimum: 1, maximum: 5242880 }
+              mediaType: { type: string, const: image/png }
+              state: { type: string, const: AVAILABLE }
+        errorCode: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }

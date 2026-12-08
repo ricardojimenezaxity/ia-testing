@@ -634,3 +634,136 @@ José Alejandro Barbosa Casillas [jose.barbosa@axity.com]
 <div align="center">
   <img src="assets/CReA.png" alt="CReA - Componentes Reutilizables Aceleradores">
 </div>
+# REQ-003: API de gestión local aislada
+
+Esta sección describe la implementación REQ-003; las secciones anteriores conservan
+las instrucciones del arquetipo. Requiere Java 21, Maven (no hay Wrapper) y una base
+**propia y autorizada PostgreSQL 18**. No utilizar bases compartidas ni perfiles
+`local`, `development` o `production` para este recorrido. No integra Keycloak,
+Kafka, IA ni otros servicios. **No es una configuración de producción.**
+
+## Construcción y ejecución
+
+Desde `Backend/testmanagement-service`:
+
+```powershell
+mvn -B -ntp verify
+mvn -B -ntp install
+# Proporcionar estas variables mediante el entorno, sin guardarlas en Git:
+# REQ003_DB_URL=jdbc:postgresql://127.0.0.1:<puerto>/<base-propia>
+# REQ003_DB_USER y REQ003_DB_PASSWORD
+java -jar .\axity.testmanagement-api\target\testmanagement-api-1.0.0.jar --spring.profiles.active=req003
+```
+
+El perfil `req003` es optativo y exclusivo; rechaza otros perfiles simultáneos y
+un `server.address` distinto de `127.0.0.1`, incluso si viene del entorno. Escucha
+en `127.0.0.1:9090`. No publicar mediante proxy/túnel ni usar en redes compartidas:
+no hay autenticación ni autorización de usuarios en este alcance. La pertenencia
+de recursos **no** sustituye la autorización futura. Los ejemplos legacy siguen
+existiendo, no son endpoints v1 y no deben usarse contra esta base.
+
+Liquibase aplica automáticamente el changelog XML existente en el módulo
+`persistence`, con metadatos en `public` y datos en `management`. La cuenta debe
+tener permisos para las migraciones aprobadas. Se detiene si encuentra un esquema
+`management` no registrado. No activar SQL init, no ejecutar `schema.sql`, no
+activar DDL Hibernate. El perfil configura `spring.sql.init.mode=never`,
+`ddl-auto=none`, sin validación de las tablas legacy de ejemplo. Fuera de `req003`,
+Liquibase queda desactivado para preservar el recorrido H2 del arquetipo.
+
+## Contrato implementado
+
+Fuente: [contrato REST v1](../../Documentación/contracts/testmanagement-v1.openapi.yaml).
+Los 22 métodos HTTP se implementan en `api.v1.ManagementController`, fuera del
+pointcut legacy `controller.*` y con Problem Details propio de mayor prioridad.
+
+| Colección | Métodos |
+|---|---|
+| `/api/v1/projects` | GET paginado, POST |
+| `/api/v1/projects/{projectId}/applications` | GET paginado, POST |
+| `/api/v1/projects/{projectId}/applications/{applicationId}/environments` | GET paginado, POST |
+| `/api/v1/projects/{projectId}/applications/{applicationId}/cases` | GET paginado, POST |
+
+Cada colección tiene un recurso `/{projectId}`, `/{applicationId}`,
+`/{environmentId}` o `/{caseId}` con GET, PUT y DELETE. POST responde 201,
+GET/PUT 200, DELETE 204. PUT exige `lockVersion` en JSON y DELETE lo exige como
+query parameter. No hay cascadas: dependencias, duplicados o versiones obsoletas
+responden 409. Las operaciones hijas comprueban todos los padres (404 si difieren).
+Listados: `page=0`, `size=20`, máximo 100; orden `code,id`; respuesta
+`items,page,size,totalElements,totalPages`. Códigos recortados en extremos,
+sensibles a mayúsculas y únicos por padre (proyecto global); pueden modificarse.
+Un PUT de caso aceptado **siempre** incrementa `revision`, aun con contenido igual.
+Es un contador actual, sin historial inmutable. Los casos no tienen ambiente.
+
+Ambientes aceptan URL HTTP(S) absoluta con host, sin credenciales. Guardarla no
+resuelve DNS ni permite navegar. Los DTO de respuesta son explícitos; las entidades
+JPA no se serializan. Dozer y sus mapeos legacy se conservan; no se fuerza Dozer
+para records ni para mapear asociaciones. Transacciones en `ManagementService`,
+con flush antes de responder. La fachada valida Excel antes de invocar el bean
+transaccional separado; un conflicto durante flush revierte el lote completo.
+
+## Excel
+
+- Plantilla generada: `GET /api/v1/case-import-template`, descarga
+  `case-import-template.xlsx`, hoja vacía `Cases` con encabezados, sin seeds.
+- Importación: `POST /api/v1/projects/{projectId}/applications/{applicationId}/cases/import`,
+  `multipart/form-data`, parte `file`. Respuesta 201: `importedCount,caseIds`.
+- Exactamente una hoja `Cases` y cuatro columnas textuales, en este orden:
+  `caseCode,title,instructions,expectedText`. Una fila por caso; las instrucciones
+  conservan saltos de línea. No se aceptan columnas extra ni filas vacías dentro
+  del rango utilizado. La fila 1 es el encabezado; el primer dato es fila 2.
+- Máximos: 5 MiB comprimidos, 1000 filas, 100 errores; código 80 caracteres,
+  título 200, instrucciones 8000 y esperado 1000; todos obligatorios no blancos.
+- Duplicados en archivo o existentes: 422; cualquier error: cero inserciones.
+  Reimportar no sobrescribe. Conflictos concurrentes de BD: 409, rollback total.
+- Se verifica ZIP/OOXML real, no solo extensión/MIME. Se rechazan fórmulas (sin
+  evaluarlas), macros, cifrado, partes binarias, enlaces externos y XML con DTD.
+  ZIP: máximo 1000 entradas, 10 MiB por entrada, 50 MiB expandidos totales,
+  ratio mínimo 1%; lectura real acotada además del tamaño declarado. XML:
+  100000 elementos/entrada, profundidad 128, 100 atributos por elemento y
+  presupuesto textual 10 MiB/entrada. No se extrae a rutas del cliente.
+- Formato inseguro/no OOXML: 415; semántica/encabezados/filas: 422; tamaño: 413;
+  sintaxis REST: 400. Errores `application/problem+json`, sin SQL/stack traces,
+  con `errors` hasta 100 y coordenadas Excel 1-based. No se registran archivos
+  ni contenido de casos.
+
+Dependencias añadidas: POI OOXML 6.0.0 (metadata oficial Maven Central comprobada,
+licencia Apache-2.0), starter Liquibase y driver PostgreSQL gestionados por el BOM.
+Commons IO 2.22.0 se declara en API: es la versión requerida por POI y evita que
+la transitiva antigua de Dozer provoque `NoSuchMethodError`; sin cambiar Dozer,
+Boot ni Java. No hay herramienta de auditoría CVE configurada: no se afirma
+un análisis de vulnerabilidades completo.
+
+## Pruebas reproducibles
+
+```powershell
+# Todas las pruebas existentes y nuevas, con PG efímero y HTTP loopback:
+.\scripts\Test-Req003.ps1
+# Solo lector Excel + integración PostgreSQL/REST:
+.\scripts\Test-Req003.ps1 -Focused
+```
+
+El script crea exclusivamente un contenedor propio con nombre aleatorio y etiqueta
+`scope=req003`, contraseña sintética aleatoria, memoria limitada y puerto dinámico
+publicado solo en `127.0.0.1`. Usa PostgreSQL 18.7 verificado mediante imagen fijada
+`postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328`.
+No reutiliza bases existentes. Ejecuta `mvn verify`, muestra versión/checksums,
+elimina su propio contenedor/volúmenes en `finally` y elimina las variables de
+prueba. Copia resúmenes de texto a `.tmp/req003/` (ignorado); no copia XML de
+Surefire, que contiene propiedades del proceso. `summary.json` conserva resultado
+Maven, totales de pruebas del recorrido actual y versión/checksums PostgreSQL,
+sin contraseñas ni propiedades JVM. Los fallos nativos de consulta y limpieza
+se notifican explícitamente. El fallback 500 registra solo tipo de excepción y
+UUID generado por servidor, devuelto como `X-Correlation-ID`, sin mensajes ni causas.
+Informes JaCoCo quedan en
+`coverage-module/target/site/jacoco-aggregate/` con las exclusiones heredadas;
+no se interpreta su porcentaje como cobertura completa del código nuevo.
+
+Sin el script, `mvn verify` ejecuta las pruebas legacy/lector y omite explícitamente
+`ManagementPostgresTest` si no existe `REQ003_TEST_DB_URL`. Para usar esa clase
+manualmente se exige una BD PostgreSQL 18 recién creada y desechable mediante
+`REQ003_TEST_DB_URL` (loopback), `REQ003_TEST_DB_USER`, `REQ003_TEST_DB_PASSWORD`.
+Nunca apuntar a una BD compartida. La clase aplica migraciones, repite Liquibase
+verificando cero cambios/checksums y prueba CRUD, ownership, versiones, deletes
+restrictivos, importación multipart, reimportación, rollback y concurrencia.
+
+---

@@ -1,0 +1,478 @@
+openapi: 3.1.0
+info:
+  title: QA Automation Hub - Test Management
+  version: 1.0.0
+  description: >-
+    REQ-003: contrato local aislado, sin Keycloak. No publicar en redes compartidas.
+    Las rutas de ejemplo del arquetipo no forman parte de este contrato.
+    Los recursos hijos deben pertenecer a todos los padres de la ruta.
+    Códigos case-sensitive, recortados en extremos y únicos dentro del padre.
+    La revisión del caso representa solo su definición actual, no un historial.
+servers:
+  - url: http://127.0.0.1:9090
+security: []
+x-req006-authenticated-profile:
+  description: En el perfil req006authenticated todas las operaciones requieren access token bearer válido; acceso global de usuarios, lectura técnica mínima según portal-security-v1.md. security vacío describe solo perfiles aislados anteriores.
+  security:
+    - bearerAuth: []
+paths:
+  /api/v1/projects:
+    get:
+      operationId: listProjects
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Lista paginada de proyectos, orden estable por code e id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectPage' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NamedInput' }
+      responses:
+        '201':
+          description: Proyecto creado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    get:
+      operationId: getProject
+      responses:
+        '200':
+          description: Proyecto encontrado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NamedUpdate' }
+      responses:
+        '200':
+          description: Proyecto actualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteProject
+      parameters:
+        - $ref: '#/components/parameters/LockVersion'
+      responses:
+        '204': { description: Proyecto eliminado; se rechaza si tiene aplicaciones. }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/applications:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    get:
+      operationId: listApplications
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Aplicaciones del proyecto.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApplicationPage' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createApplication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NamedInput' }
+      responses:
+        '201':
+          description: Aplicación creada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Application' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/applications/{applicationId}:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      operationId: getApplication
+      responses:
+        '200':
+          description: Aplicación encontrada en el proyecto.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Application' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateApplication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NamedUpdate' }
+      responses:
+        '200':
+          description: Aplicación actualizada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Application' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteApplication
+      parameters:
+        - $ref: '#/components/parameters/LockVersion'
+      responses:
+        '204': { description: Eliminada; se rechaza si tiene ambientes o casos. }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/applications/{applicationId}/environments:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      operationId: listEnvironments
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Ambientes de la aplicación.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvironmentPage' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createEnvironment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnvironmentInput' }
+      responses:
+        '201':
+          description: Ambiente creado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Environment' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/applications/{applicationId}/environments/{environmentId}:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/EnvironmentId'
+    get:
+      operationId: getEnvironment
+      responses:
+        '200':
+          description: Ambiente encontrado en la aplicación.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Environment' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateEnvironment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnvironmentUpdate' }
+      responses:
+        '200':
+          description: Ambiente actualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Environment' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteEnvironment
+      parameters:
+        - $ref: '#/components/parameters/LockVersion'
+      responses:
+        '204': { description: Ambiente eliminado; no elimina casos de la aplicación. }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/applications/{applicationId}/cases:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      operationId: listCases
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Casos reutilizables entre ambientes de la aplicación.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CasePage' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createCase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseInput' }
+      responses:
+        '201':
+          description: Caso creado con revisión 1.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TestCase' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/applications/{applicationId}/cases/{caseId}:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      operationId: getCase
+      responses:
+        '200':
+          description: Definición actual del caso.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TestCase' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateCase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseUpdate' }
+      responses:
+        '200':
+          description: Caso actualizado; incrementa revisión de definición actual.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TestCase' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteCase
+      parameters:
+        - $ref: '#/components/parameters/LockVersion'
+      responses:
+        '204': { description: Caso eliminado. }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/applications/{applicationId}/cases/import:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ApplicationId'
+    post:
+      operationId: importCases
+      description: >-
+        Solo altas atómicas. Hoja Cases, columnas caseCode,title,instructions,expectedText.
+        Exactamente una hoja, sin columnas extra ni filas vacías dentro del rango utilizado.
+        Hasta 5 MiB, 1000 filas de datos y 100 errores reportados.
+        No sobrescribe casos. Datos inválidos o duplicados detectados: 422, cero inserciones.
+        Un conflicto concurrente de base de datos: 409, cero inserciones.
+        Filas/columnas identificadas desde 1; encabezado en fila 1.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Todos los casos del archivo insertados.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [importedCount, caseIds]
+                properties:
+                  importedCount: { type: integer, minimum: 1, maximum: 1000 }
+                  caseIds:
+                    type: array
+                    items: { type: string, format: uuid }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/case-import-template:
+    get:
+      operationId: downloadCaseTemplate
+      responses:
+        '200':
+          description: Plantilla con hoja Cases y los cuatro encabezados acordados.
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    ApplicationId: { name: applicationId, in: path, required: true, schema: { type: string, format: uuid } }
+    EnvironmentId: { name: environmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    CaseId: { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+    Size: { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    LockVersion: { name: lockVersion, in: query, required: true, schema: { type: integer, format: int64, minimum: 0 } }
+  responses:
+    Error:
+      description: >-
+        Error seguro sin SQL ni stack trace. 400 entrada inválida; 404 inexistente/pertenencia;
+        409 duplicado, versión o dependencias; 413 tamaño; 415 formato; 422 contenido Excel;
+        500 fallo interno. Sin autenticación solo para entorno local aislado.
+      headers:
+        X-Correlation-ID:
+          description: Identificador generado por servidor para diagnóstico seguro en errores internos.
+          schema: { type: string, format: uuid }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Code: { type: string, minLength: 1, maxLength: 80, pattern: '.*\S.*' }
+    Name: { type: string, minLength: 1, maxLength: 200, pattern: '.*\S.*' }
+    NamedInput:
+      type: object
+      required: [code, name]
+      properties:
+        code: { $ref: '#/components/schemas/Code' }
+        name: { $ref: '#/components/schemas/Name' }
+    NamedUpdate:
+      allOf:
+        - $ref: '#/components/schemas/NamedInput'
+        - $ref: '#/components/schemas/VersionInput'
+    VersionInput:
+      type: object
+      required: [lockVersion]
+      properties:
+        lockVersion: { type: integer, format: int64, minimum: 0 }
+    EnvironmentInput:
+      allOf:
+        - $ref: '#/components/schemas/NamedInput'
+        - type: object
+          required: [baseUrl]
+          properties:
+            baseUrl:
+              type: string
+              format: uri
+              maxLength: 2048
+              pattern: '^https?://'
+              description: HTTP(S), sin credenciales; almacenar no autoriza navegación ni resuelve DNS.
+    EnvironmentUpdate:
+      allOf:
+        - $ref: '#/components/schemas/EnvironmentInput'
+        - $ref: '#/components/schemas/VersionInput'
+    CaseInput:
+      type: object
+      required: [code, title, instructions, expectedText]
+      properties:
+        code: { $ref: '#/components/schemas/Code' }
+        title: { $ref: '#/components/schemas/Name' }
+        instructions: { type: string, minLength: 1, maxLength: 8000, pattern: '[\s\S]*\S[\s\S]*' }
+        expectedText: { type: string, minLength: 1, maxLength: 1000, pattern: '[\s\S]*\S[\s\S]*' }
+    CaseUpdate:
+      allOf:
+        - $ref: '#/components/schemas/CaseInput'
+        - $ref: '#/components/schemas/VersionInput'
+    Resource:
+      type: object
+      required: [id, lockVersion, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        lockVersion: { type: integer, format: int64, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+    Project:
+      allOf:
+        - $ref: '#/components/schemas/Resource'
+        - $ref: '#/components/schemas/NamedInput'
+    Application:
+      allOf:
+        - $ref: '#/components/schemas/Project'
+        - type: object
+          required: [projectId]
+          properties:
+            projectId: { type: string, format: uuid }
+    Environment:
+      allOf:
+        - $ref: '#/components/schemas/Resource'
+        - $ref: '#/components/schemas/EnvironmentInput'
+        - type: object
+          required: [applicationId]
+          properties:
+            applicationId: { type: string, format: uuid }
+    TestCase:
+      allOf:
+        - $ref: '#/components/schemas/Resource'
+        - $ref: '#/components/schemas/CaseInput'
+        - type: object
+          required: [applicationId, revision]
+          properties:
+            applicationId: { type: string, format: uuid }
+            revision: { type: integer, minimum: 1 }
+    PageMetadata:
+      type: object
+      required: [items, page, size, totalElements, totalPages]
+      properties:
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalElements: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    ProjectPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMetadata'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Project' } }
+    ApplicationPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMetadata'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Application' } }
+    EnvironmentPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMetadata'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Environment' } }
+    CasePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMetadata'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/TestCase' } }
+    Problem:
+      type: object
+      required: [type, title, status, detail, instance]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        errors:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              sheet: { type: [string, 'null'] }
+              row: { type: [integer, 'null'], minimum: 1 }
+              column: { type: [string, 'null'] }
+              code: { type: string }
+              message: { type: string }

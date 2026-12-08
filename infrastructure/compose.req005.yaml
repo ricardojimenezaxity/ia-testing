@@ -1,0 +1,154 @@
+name: req005
+x-safe: &safe
+  labels:
+    qa.hub.scope: req005
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 256
+  cpus: 1.0
+  mem_limit: 1g
+  init: true
+  restart: "no"
+  tmpfs:
+    - /run/req005:rw,nosuid,nodev,noexec,size=1048576,uid=0,gid=0,mode=0755
+    - /tmp:rw,nosuid,nodev,size=134217728,mode=1777
+services:
+  postgres:
+    <<: *safe
+    image: postgres:18
+    user: "999:999"
+    networks: [management-db, evidence-db, execution-db, bootstrap-db]
+    environment:
+      POSTGRES_USER: req005_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/req005/password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    entrypoint: [/bin/sh, -c]
+    command: ["while [ ! -f /run/req005/ready ]; do sleep 1; done; exec /usr/local/bin/docker-entrypoint.sh postgres -c log_statement=none -c log_min_error_statement=panic"]
+    volumes: [postgres-data:/var/lib/postgresql]
+    tmpfs:
+      - /run/req005:rw,nosuid,nodev,noexec,size=1048576,uid=0,gid=0,mode=0755
+      - /tmp:rw,nosuid,nodev,size=134217728,uid=999,gid=999,mode=1700
+      - /var/run/postgresql:rw,nosuid,nodev,size=1048576,uid=999,gid=999,mode=0755
+    shm_size: 128m
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U req005_admin -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  kafka:
+    <<: *safe
+    image: apache/kafka:4.1.1
+    user: "1000:1000"
+    networks: [kafka-private]
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      LOG_DIR: /tmp/kafka-runtime-logs
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=536870912,uid=1000,gid=1000,mode=1700
+      - /opt/kafka/config:rw,nosuid,nodev,size=1048576,uid=1000,gid=1000,mode=0700
+      - /var/lib/kafka/data:rw,nosuid,nodev,size=536870912,uid=1000,gid=1000,mode=0700
+      - /etc/kafka/secrets:rw,nosuid,nodev,noexec,size=1048576,uid=1000,gid=1000,mode=0700
+      - /mnt/shared/config:rw,nosuid,nodev,noexec,size=1048576,uid=1000,gid=1000,mode=0700
+  management:
+    <<: *safe
+    build: { context: ../Backend/testmanagement-service, dockerfile: Dockerfile.req005 }
+    user: "10001:10001"
+    networks: [management-db, management-api]
+    environment:
+      REQ005_INTEGRATION_ENABLED: "true"
+      REQ005_MANAGEMENT_DB_URL: jdbc:postgresql://postgres:5432/req005_management
+      REQ005_MANAGEMENT_DB_USER: req005_management
+    entrypoint: [/bin/sh, -c]
+    command: ["while [ ! -f /run/req005/ready ]; do sleep 1; done; export REQ005_MANAGEMENT_DB_PASSWORD=$$(cat /run/req005/password); exec java -cp /app/service.jar org.springframework.boot.loader.launch.PropertiesLauncher --spring.profiles.active=req005integration"]
+  evidence:
+    <<: *safe
+    build: { context: ../Backend/testevidence-service, dockerfile: Dockerfile.req005 }
+    user: "10001:10001"
+    networks: [evidence-db, evidence-api, node-evidence]
+    environment:
+      REQ005_INTEGRATION_ENABLED: "true"
+      REQ005_EVIDENCE_DB_URL: jdbc:postgresql://postgres:5432/req005_evidence
+      REQ005_EVIDENCE_DB_USER: req005_evidence
+      REQ005_EVIDENCE_STORAGE_ROOT: /evidence
+    volumes: [evidence-data:/evidence]
+    entrypoint: [/bin/sh, -c]
+    command: ["while [ ! -f /run/req005/ready ]; do sleep 1; done; export REQ005_EVIDENCE_DB_PASSWORD=$$(cat /run/req005/password); exec java -cp /app/service.jar org.springframework.boot.loader.launch.PropertiesLauncher --spring.profiles.active=req005integration"]
+  execution:
+    <<: *safe
+    build: { context: ../Backend/testexecution-service, dockerfile: Dockerfile.req005 }
+    user: "10001:10001"
+    networks: [execution-db, kafka-private, management-api, execution-control, evidence-api, public-api]
+    environment:
+      REQ005_INTEGRATION_ENABLED: "true"
+      REQ005_EXECUTION_DB_URL: jdbc:postgresql://postgres:5432/req005_execution
+      REQ005_EXECUTION_DB_USER: req005_execution
+      REQ005_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      REQ005_MANAGEMENT_URL: http://management:9090
+      REQ005_EVIDENCE_URL: http://evidence:9091
+      REQ005_NODE_URL: http://aiagent:3000
+      REQ005_FIXTURE_URL: http://test-fixture:8080/
+    entrypoint: [/bin/sh, -c]
+    command: ["while [ ! -f /run/req005/ready ]; do sleep 1; done; export REQ005_EXECUTION_DB_PASSWORD=$$(cat /run/req005/password); exec java -cp /app/service.jar org.springframework.boot.loader.launch.PropertiesLauncher --spring.profiles.active=req005internal"]
+  aiagent:
+    <<: *safe
+    user: "1000:1000"
+    mem_limit: 512m
+    build: { context: .., dockerfile: Backend/aiagent-service/Dockerfile.req005 }
+    networks: [execution-control, node-evidence, browser-private]
+    command: ["/bin/sh", "-c", "while [ ! -f /run/req005/config.json ]; do sleep 1; done; exec node .tmp/req005/build/src/api/execution-http/server.js"]
+  playwright-mcp:
+    <<: *safe
+    user: "1000:1000"
+    build: { context: ../mcp/playwright-mcp, dockerfile: Dockerfile }
+    networks: [browser-private]
+    shm_size: 256m
+    environment: { HOME: /tmp }
+    command: ["--host", "0.0.0.0", "--port", "8931", "--allowed-hosts", "playwright-mcp:8931", "--allowed-origins", "http://test-fixture:8080", "--isolated", "--block-service-workers", "--image-responses", "allow", "--output-dir", "/tmp/output", "--output-max-size", "16777216", "--viewport-size", "800x600", "--timeout-action", "3000", "--timeout-navigation", "4000", "--idle-timeout", "30000", "--no-webmcp"]
+  test-fixture:
+    <<: *safe
+    user: "1000:1000"
+    mem_limit: 128m
+    pids_limit: 32
+    build: { context: .., dockerfile: mcp/playwright-mcp/Dockerfile.fixture }
+    networks: [browser-private]
+  driver:
+    <<: *safe
+    user: "1000:1000"
+    mem_limit: 256m
+    build: { context: .., dockerfile: Backend/aiagent-service/Dockerfile.req005 }
+    networks: [public-api, management-api, evidence-api]
+    command: [node, -e, "setInterval(()=>{},60000)"]
+networks:
+  browser-private: &network
+    internal: true
+    driver: bridge
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
+  management-api: *network
+  evidence-api: *network
+  node-evidence: *network
+  execution-control: *network
+  public-api: *network
+  kafka-private: *network
+  management-db: *network
+  evidence-db: *network
+  execution-db: *network
+  bootstrap-db: *network
+volumes:
+  postgres-data:
+  evidence-data:

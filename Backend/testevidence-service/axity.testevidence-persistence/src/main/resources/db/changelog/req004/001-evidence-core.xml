@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd"
+                   logicalFilePath="db/changelog/req004/001-evidence-core.xml">
+
+    <!-- Metadatos Liquibase en public; objetos del dominio siempre calificados.
+         Sin seeds, roles, FK entre servicios ni operaciones sobre archivos.
+         Recuperacion: corregir hacia delante y reconciliar BD/filesystem desde
+         copias consistentes. No ejecutar rollback automatico sobre datos reales:
+         Liquibase puede invertir createTable/createIndex eliminando objetos. -->
+    <changeSet id="req004000schema" author="qa-automation-hub">
+        <preConditions onFail="HALT" onError="HALT">
+            <dbms type="postgresql"/>
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM pg_catalog.pg_namespace WHERE nspname = 'evidence'</sqlCheck>
+        </preConditions>
+        <comment>Crear el esquema propietario; detener ante un esquema previo no registrado.</comment>
+        <!-- Community no ofrece createSchema nativo. -->
+        <sql dbms="postgresql">CREATE SCHEMA evidence;</sql>
+    </changeSet>
+
+    <changeSet id="req004001metadata" author="qa-automation-hub">
+        <preConditions onFail="HALT" onError="HALT">
+            <dbms type="postgresql"/>
+            <sqlCheck expectedResult="1">SELECT COUNT(*) FROM pg_catalog.pg_namespace WHERE nspname = 'evidence'</sqlCheck>
+            <not>
+                <tableExists schemaName="evidence" tableName="evidence"/>
+            </not>
+        </preConditions>
+        <comment>Metadatos PNG inmutables por aplicacion; estado y version permiten recuperacion sin atomicidad BD/filesystem.</comment>
+        <createTable schemaName="evidence" tableName="evidence">
+            <column name="id" type="uuid">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_evidence"/>
+            </column>
+            <column name="project_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="execution_id" type="varchar(80)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="case_id" type="varchar(80)"/>
+            <column name="idempotency_key" type="varchar(80)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="media_type" type="varchar(80)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="size_bytes" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sha256" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="storage_key" type="varchar(80)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="state" type="varchar(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lock_version" type="bigint" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="available_at" type="timestamptz"/>
+            <column name="error_code" type="varchar(80)"/>
+        </createTable>
+        <addUniqueConstraint schemaName="evidence" tableName="evidence"
+                             columnNames="project_id,execution_id,idempotency_key"
+                             constraintName="uq_evidence_project_execution_idempotency"/>
+        <addUniqueConstraint schemaName="evidence" tableName="evidence"
+                             columnNames="storage_key" constraintName="uq_evidence_storage_key"/>
+        <!-- CHECK requiere SQL en Liquibase Community. SQL acotado a invariantes locales. -->
+        <sql dbms="postgresql"><![CDATA[
+            ALTER TABLE evidence.evidence
+                ADD CONSTRAINT ck_evidence_execution_id
+                    CHECK (execution_id ~ '^[a-zA-Z0-9_-]{1,80}$'),
+                ADD CONSTRAINT ck_evidence_case_id
+                    CHECK (case_id IS NULL OR case_id ~ '^[a-zA-Z0-9_-]{1,80}$'),
+                ADD CONSTRAINT ck_evidence_idempotency_key
+                    CHECK (idempotency_key ~ '^[a-zA-Z0-9_-]{1,80}$'),
+                ADD CONSTRAINT ck_evidence_media_type
+                    CHECK (media_type = 'image/png'),
+                ADD CONSTRAINT ck_evidence_size_bytes
+                    CHECK (size_bytes > 0 AND size_bytes <= 5242880),
+                ADD CONSTRAINT ck_evidence_sha256
+                    CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+                ADD CONSTRAINT ck_evidence_storage_key
+                    CHECK (storage_key ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]png$'),
+                ADD CONSTRAINT ck_evidence_state
+                    CHECK (state IN ('PENDING', 'AVAILABLE', 'ERROR')),
+                ADD CONSTRAINT ck_evidence_lock_version
+                    CHECK (lock_version >= 0),
+                ADD CONSTRAINT ck_evidence_available_at
+                    CHECK ((state = 'AVAILABLE' AND available_at IS NOT NULL)
+                        OR (state = 'PENDING' AND available_at IS NULL)
+                        OR state = 'ERROR'),
+                ADD CONSTRAINT ck_evidence_error_code
+                    CHECK ((state = 'ERROR' AND error_code IS NOT NULL
+                            AND error_code ~ '^[A-Z][A-Z0-9_]{0,79}$')
+                        OR (state <> 'ERROR' AND error_code IS NULL));
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="req004002indexes" author="qa-automation-hub">
+        <preConditions onFail="HALT" onError="HALT">
+            <dbms type="postgresql"/>
+            <tableExists schemaName="evidence" tableName="evidence"/>
+            <not>
+                <indexExists schemaName="evidence" tableName="evidence" indexName="ix_evidence_project_execution_created_id"/>
+            </not>
+        </preConditions>
+        <comment>Listado por proyecto y ejecucion con orden estable created_at,id; sin indice especulativo para case_id.</comment>
+        <createIndex schemaName="evidence" tableName="evidence" indexName="ix_evidence_project_execution_created_id">
+            <column name="project_id"/>
+            <column name="execution_id"/>
+            <column name="created_at"/>
+            <column name="id"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><title>REQ001 sintético</title>
+<h1>Saludo sintético</h1>
+<label>Nombre <input id="name" autocomplete="off"></label>
+<button id="send">Enviar</button>
+<p role="status" id="result">Sin enviar</p>
+<section id="state" hidden><button id="save">Guardar estado</button><p id="storage"></p></section>
+<script>
+  const result = document.getElementById('result');
+  document.getElementById('send').onclick = () => { result.textContent = 'Hola, ' + document.getElementById('name').value + '.'; };
+  if (location.pathname === '/state') {
+    document.getElementById('state').hidden = false;
+    result.removeAttribute('role');
+    const show = () => {
+      const cookie = document.cookie.split('; ').find(v => v.startsWith('req001='));
+      document.getElementById('storage').textContent = 'cookie=' + (cookie ? cookie.slice(7) : 'empty') + ';local=' + (localStorage.getItem('req001') || 'empty') + ';context=' + (sessionStorage.getItem('req001') || 'empty');
+    };
+    document.getElementById('save').onclick = () => { document.cookie = 'req001=A; SameSite=Strict; path=/'; localStorage.setItem('req001', 'A'); sessionStorage.setItem('req001', 'A'); show(); };
+    show();
+  }
+</script></html>

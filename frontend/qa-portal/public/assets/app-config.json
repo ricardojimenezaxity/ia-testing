@@ -1,0 +1,7 @@
+{
+  "keycloakUrl": "",
+  "realm": "",
+  "clientId": "",
+  "modelMode": "MOCK",
+  "pollSeconds": 120
+}

@@ -76,6 +76,10 @@
 
                     <execution>
                         <id>jacoco-site-aggregate</id>
+                        <configuration>
+                            <!-- Only execution data from this build, not historical .tmp builds. -->
+                            <dataFileIncludes><dataFileInclude>${req005.build.directory}/jacoco.exec</dataFileInclude></dataFileIncludes>
+                        </configuration>
                         <phase>verify</phase>
                         <goals>
                             <goal>report-aggregate</goal>

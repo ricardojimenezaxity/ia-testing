@@ -1,0 +1,15 @@
+FROM node:26.13.0-bookworm-slim AS build
+WORKDIR /workspace/Backend/aiagent-service
+COPY Backend/aiagent-service/package.json Backend/aiagent-service/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY Backend/aiagent-service/tsconfig.mcp-validation.json ./
+COPY Backend/aiagent-service/src/services/mcp-validation ./src/services/mcp-validation
+COPY Backend/aiagent-service/tests/mcp-validation ./tests/mcp-validation
+RUN npm run req001:build
+FROM node:26.13.0-bookworm-slim
+ENV NODE_ENV=production
+WORKDIR /workspace/Backend/aiagent-service
+COPY --from=build --chown=1000:1000 /workspace/Backend/aiagent-service ./
+USER 1000:1000
+# No browser, Docker socket, process launcher or service startup in this client.
+CMD ["node", "-e", "setInterval(()=>{}, 60000)"]

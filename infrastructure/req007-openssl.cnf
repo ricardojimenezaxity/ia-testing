@@ -1,0 +1,11 @@
+[req]
+distinguished_name = dn
+prompt = no
+x509_extensions = extensions
+[dn]
+CN = REQ007 local test trust anchor
+[extensions]
+subjectAltName = DNS:evidence-upload,DNS:test-issuer
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,digitalSignature,keyEncipherment,keyCertSign
+extendedKeyUsage = serverAuth

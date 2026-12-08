@@ -7,6 +7,18 @@
     "node": ">=26.13.0 <27"
   },
   "scripts": {
+    "req005:typecheck": "tsc -p tsconfig.execution-http.json --noEmit",
+    "req005:build": "tsc -p tsconfig.execution-http.json",
+    "req005:test": "npm run req005:build && mocha --no-config --no-package .tmp/req005/build/tests/execution-http/**/*.spec.js",
+    "req005:start": "node .tmp/req005/build/src/api/execution-http/server.js",
+    "req002:typecheck": "tsc -p tsconfig.agent-execution.json --noEmit",
+    "req002:build": "tsc -p tsconfig.agent-execution.json",
+    "req002:test": "npm run req002:build && mocha --no-config --no-package .tmp/req002/build/tests/aiagent-execution/**/*.spec.js",
+    "req002:run": "node .tmp/req002/build/src/services/aiagent-execution/runner.js",
+    "req001:typecheck": "tsc -p tsconfig.mcp-validation.json --noEmit",
+    "req001:build": "tsc -p tsconfig.mcp-validation.json",
+    "req001:test": "npm run req001:build && mocha --no-config --no-package .tmp/req001/build/tests/mcp-validation/**/*.spec.js",
+    "req001:run": "node .tmp/req001/build/src/services/mcp-validation/runner.js",
     "build": "tsc",
     "start": "tsc && node ./build/src/config/server/index.js",
     "test": "mocha --exit",
@@ -17,6 +29,9 @@
   "author": "Arquitectura Axity",
   "license": "ISC",
   "dependencies": {
+    "openai": "7.71.0",
+    "@modelcontextprotocol/sdk": "1.25.2",
+    "zod": "3.25.76",
     "@opentelemetry/api": "1.9.1",
     "compression": "^1.7.4",
     "cookie-parser": "^1.4.5",

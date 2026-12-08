@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.mcp-validation.json",
+  "compilerOptions": { "outDir": ".tmp/req002/build" },
+  "include": ["src/services/aiagent-execution/**/*.ts", "src/config/env/agent.ts", "tests/aiagent-execution/**/*.ts"]
+}

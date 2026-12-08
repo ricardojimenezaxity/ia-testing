@@ -1,0 +1,8 @@
+**
+!Backend/
+!Backend/*-service/
+!Backend/*-service/axity.*-api/
+!Backend/*-service/axity.*-api/.tmp/
+!Backend/*-service/axity.*-api/.tmp/req007/
+!Backend/*-service/axity.*-api/.tmp/req007/build/
+!Backend/*-service/axity.*-api/.tmp/req007/build/*-api-1.0.0.jar

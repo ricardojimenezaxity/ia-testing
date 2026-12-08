@@ -1,0 +1,11 @@
+[req]
+distinguished_name = dn
+prompt = no
+x509_extensions = extensions
+[dn]
+CN = mock-litellm
+[extensions]
+subjectAltName = DNS:mock-litellm
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,digitalSignature,keyEncipherment,keyCertSign
+extendedKeyUsage = serverAuth

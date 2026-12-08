@@ -1,0 +1,10 @@
+FROM node:26.13.0-bookworm-slim AS runtime
+RUN mkdir /node-libs && cp /usr/lib/*-linux-gnu/libatomic.so.1 /node-libs/
+FROM ubuntu/squid:7.2-26.04_stable@sha256:51e524f1b8c72b5ce15c288ba0b1618771cee09dc1a317b0dd7d81dc4f441312
+# Chiseled image has no coreutils. Reuse the approved runtime only for bounded configuration/startup.
+COPY --from=runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=runtime /node-libs/ /usr/local/lib/
+ENV LD_LIBRARY_PATH=/usr/local/lib
+USER 1000:1000
+ENTRYPOINT ["/usr/local/bin/node", "-e"]
+CMD ["const f=require('fs'),t=setInterval(()=>{if(f.existsSync('/run/req002/squid.conf')){clearInterval(t);const p=require('child_process').spawn('/usr/sbin/squid-gnutls',['-N','-f','/run/req002/squid.conf'],{stdio:'inherit'});p.on('error',()=>process.exit(2));p.on('exit',c=>process.exit(c??2));process.on('SIGTERM',()=>p.kill('SIGTERM'));}},100)"]

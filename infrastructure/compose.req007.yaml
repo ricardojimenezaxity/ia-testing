@@ -1,0 +1,207 @@
+name: req007
+x-safe: &safe
+  labels: {qa.hub.scope: req007}
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 256
+  cpus: 1.0
+  mem_limit: 1g
+  init: true
+  restart: "no"
+  tmpfs:
+    - /run/req005:rw,nosuid,nodev,noexec,size=1048576,mode=0755
+    - /run/req006:rw,nosuid,nodev,noexec,size=1048576,mode=0750,uid=0,gid=1000
+    - /run/req007:rw,nosuid,nodev,noexec,size=4194304,mode=0750,uid=0,gid=1000
+    - /tmp:rw,nosuid,nodev,size=134217728,mode=1777
+x-java-env: &java-env
+  REQ006_ENABLED: "true"
+  REQ006_BIND_ADDRESS: 0.0.0.0
+  REQ006_ISSUER: ${REQ007_ISSUER:?run via run.req007.ps1}
+  REQ006_JWKS_URI: ${REQ007_JWKS_URI:?required}
+  REQ006_USER_AUDIENCE: ${REQ007_USER_AUDIENCE:?required}
+  REQ006_JWT_ALGORITHMS: RS256
+  REQ006_USER_CLIENT_IDS: ${REQ007_USER_CLIENT_ID:?required}
+  REQ007_USER_CLIENT_IDS: ${REQ007_USER_CLIENT_ID:?required}
+  REQ006_REQUIRE_USER_CLIENT_IDS: "true"
+  REQ006_EXECUTION_CLIENT_IDS: ${REQ007_EXECUTION_CLIENT_ID:?required}
+  REQ006_NODE_CLIENT_IDS: ${REQ007_NODE_CLIENT_ID:?required}
+  JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/run/req007/truststore -Djavax.net.ssl.trustStorePassword=changeit -Dhttps.proxyHost=egress-proxy -Dhttps.proxyPort=3128 -Dhttp.nonProxyHosts=management|evidence|aiagent|localhost|127.*
+x-java-command: &java-command
+  - /bin/sh
+  - -c
+  - while [ ! -f /run/req007/ready ]; do sleep 1; done; export REQ006_DB_PASSWORD=$$(cat /run/req007/db-password); exec java -cp /app/service.jar org.springframework.boot.loader.launch.PropertiesLauncher --spring.profiles.active=req006authenticated,req007integration --req006.security.require-user-client-ids=true --req006.security.user-client-ids=$${REQ006_USER_CLIENT_IDS}
+services:
+  postgres:
+    <<: *safe
+    image: postgres:18
+    user: "999:999"
+    networks: [management-db, evidence-db, execution-db, bootstrap-db]
+    environment:
+      POSTGRES_USER: req005_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/req005/password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    entrypoint: [/bin/sh, -c]
+    command: ["while [ ! -f /run/req005/ready ]; do sleep 1; done; exec /usr/local/bin/docker-entrypoint.sh postgres -c log_statement=none -c log_min_error_statement=panic"]
+    volumes: [postgres-data:/var/lib/postgresql]
+    tmpfs:
+      - /run/req005:rw,nosuid,nodev,noexec,size=1048576,mode=0755
+      - /tmp:rw,nosuid,nodev,size=134217728,uid=999,gid=999,mode=1700
+      - /var/run/postgresql:rw,nosuid,nodev,size=1048576,uid=999,gid=999,mode=0755
+  kafka:
+    <<: *safe
+    image: apache/kafka:4.1.1
+    user: "1000:1000"
+    networks: [kafka-private]
+    environment:
+      CLUSTER_ID: ${REQ007_CLUSTER_ID:?required retained identity}
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data/logs
+      LOG_DIR: /tmp/kafka-runtime-logs
+    volumes: [kafka-data:/var/lib/kafka/data]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=536870912,uid=1000,gid=1000,mode=1700
+      - /opt/kafka/config:rw,nosuid,nodev,size=1048576,uid=1000,gid=1000,mode=0700
+      - /etc/kafka/secrets:rw,nosuid,nodev,noexec,size=1048576,uid=1000,gid=1000,mode=0700
+      - /mnt/shared/config:rw,nosuid,nodev,noexec,size=1048576,uid=1000,gid=1000,mode=0700
+  management:
+    <<: *safe
+    build: {context: .., dockerfile: infrastructure/Dockerfile.req007-java, args: {SERVICE: testmanagement}}
+    user: "10001:10001"
+    networks: [management-db, management-api, identity-client]
+    entrypoint: *java-command
+    environment:
+      <<: *java-env
+      REQ006_TECHNICAL_AUDIENCE: ${REQ007_MANAGEMENT_AUDIENCE:?required}
+      REQ006_DB_URL: jdbc:postgresql://postgres:5432/req005_management
+      REQ006_DB_USER: req005_management
+  evidence:
+    <<: *safe
+    build: {context: .., dockerfile: infrastructure/Dockerfile.req007-java, args: {SERVICE: testevidence}}
+    user: "10001:10001"
+    networks: [evidence-db, evidence-api, upload-backend, identity-client]
+    volumes: [evidence-data:/evidence]
+    entrypoint: *java-command
+    environment:
+      <<: *java-env
+      REQ006_TECHNICAL_AUDIENCE: ${REQ007_EVIDENCE_AUDIENCE:?required}
+      REQ006_DB_URL: jdbc:postgresql://postgres:5432/req005_evidence
+      REQ006_DB_USER: req005_evidence
+      REQ006_STORAGE_ROOT: /evidence
+      REQ006_PORT: "9091"
+  execution:
+    <<: *safe
+    build: {context: .., dockerfile: infrastructure/Dockerfile.req007-java, args: {SERVICE: testexecution}}
+    user: "10001:10001"
+    networks: [execution-db, kafka-private, management-api, execution-control, evidence-api, public-api, identity-client]
+    entrypoint: *java-command
+    environment:
+      <<: *java-env
+      REQ006_TECHNICAL_AUDIENCE: ${REQ007_EXECUTION_AUDIENCE:?required}
+      REQ006_DB_URL: jdbc:postgresql://postgres:5432/req005_execution
+      REQ006_DB_USER: req005_execution
+      REQ006_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      REQ006_TOKEN_ENDPOINT: ${REQ007_TOKEN_ENDPOINT:?required}
+      REQ006_CLIENT_ID: ${REQ007_EXECUTION_CLIENT_ID:?required}
+      REQ006_CLIENT_SECRET_FILE: /run/req007/client-secret
+      REQ006_MANAGEMENT_TECHNICAL_AUDIENCE: ${REQ007_MANAGEMENT_AUDIENCE:?required}
+      REQ006_EVIDENCE_TECHNICAL_AUDIENCE: ${REQ007_EVIDENCE_AUDIENCE:?required}
+      REQ006_MANAGEMENT_URL: http://management:9090
+      REQ006_EVIDENCE_URL: http://evidence:9091
+      REQ006_NODE_URL: http://aiagent:3000
+      REQ006_FIXTURE_URL: http://test-fixture:8080/
+      REQ006_PORT: "9092"
+  aiagent:
+    <<: *safe
+    user: "1000:1000"
+    image: req007-aiagent
+    build: {context: .., dockerfile: Backend/aiagent-service/Dockerfile.req005}
+    networks: [execution-control, node-upload, browser-private, identity-client]
+    environment:
+      NODE_USE_ENV_PROXY: "1"
+      HTTPS_PROXY: http://egress-proxy:3128
+      NO_PROXY: evidence-upload,playwright-mcp,127.0.0.1,localhost
+      NODE_EXTRA_CA_CERTS: /run/req007/ca.pem
+    command: [/bin/sh, -c, "while [ ! -f /run/req005/config.json ]; do sleep 1; done; exec node .tmp/req005/build/src/api/execution-http/server.js"]
+  evidence-upload:
+    <<: *safe
+    image: req007-aiagent
+    user: "1000:1000"
+    networks: [node-upload, upload-backend]
+    command: [/bin/sh, -c, "while [ ! -f /run/req007/ready ]; do sleep 1; done; exec node /run/req007/tls-proxy.cjs"]
+  egress-proxy:
+    <<: *safe
+    build: {context: ., dockerfile: Dockerfile.req002-proxy}
+    user: "1000:1000"
+    networks: [identity-client, identity-out]
+    tmpfs:
+      - /run/req002:rw,nosuid,nodev,noexec,size=1048576,mode=0750,uid=0,gid=1000
+      - /tmp:rw,nosuid,nodev,size=67108864,uid=1000,gid=1000,mode=1700
+  portal:
+    <<: *safe
+    image: qa-portal:req006
+    user: "101:101"
+    networks: [management-api, public-api, evidence-api, portal-edge-nat]
+    ports: ["127.0.0.1:8080:8080"]
+    environment: {KEYCLOAK_ORIGIN: 'https://appdev.fuller.com.mx'}
+    entrypoint: [/bin/sh, -c, "while [ ! -f /tmp/req007/ready ]; do sleep 1; done; exec nginx -g 'daemon off;' -c /tmp/req007/nginx.conf"]
+  playwright-mcp:
+    <<: *safe
+    user: "1000:1000"
+    build: {context: ../mcp/playwright-mcp, dockerfile: Dockerfile}
+    networks: [browser-private]
+    shm_size: 256m
+    environment: {HOME: /tmp}
+    command: ["--host", "0.0.0.0", "--port", "8931", "--allowed-hosts", "playwright-mcp:8931", "--allowed-origins", "http://test-fixture:8080", "--isolated", "--block-service-workers", "--image-responses", "allow", "--output-dir", "/tmp/output", "--output-max-size", "16777216", "--viewport-size", "800x600", "--timeout-action", "3000", "--timeout-navigation", "4000", "--idle-timeout", "30000", "--no-webmcp"]
+  test-fixture:
+    <<: *safe
+    user: "1000:1000"
+    build: {context: .., dockerfile: mcp/playwright-mcp/Dockerfile.fixture}
+    networks: [browser-private]
+  driver:
+    <<: *safe
+    user: "1000:1000"
+    image: req007-aiagent
+    networks: [public-api, management-api, evidence-api, identity-client]
+    environment: {NODE_EXTRA_CA_CERTS: /run/req007/ca.pem}
+    command: [node, -e, "setInterval(()=>{},60000)"]
+networks:
+  browser-private: &private
+    internal: true
+    driver: bridge
+    driver_opts: {com.docker.network.bridge.gateway_mode_ipv4: isolated}
+  management-api: *private
+  evidence-api: *private
+  upload-backend: *private
+  node-upload: *private
+  execution-control: *private
+  public-api: *private
+  kafka-private: *private
+  management-db: *private
+  evidence-db: *private
+  execution-db: *private
+  bootstrap-db: *private
+  identity-client: *private
+  identity-out: {driver: bridge}
+  # Host loopback publishing needs a gateway; internal still denies Internet forwarding.
+  portal-edge-nat:
+    driver: bridge
+    internal: true
+    driver_opts: {com.docker.network.bridge.gateway_mode_ipv4: nat}
+volumes:
+  postgres-data: {labels: {qa.hub.scope: req007}}
+  evidence-data: {labels: {qa.hub.scope: req007}}
+  kafka-data: {labels: {qa.hub.scope: req007}}

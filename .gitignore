@@ -1,1 +1,11 @@
 
+**/.tmp/req001/
+**/.tmp/req002/
+**/.tmp/req003/
+**/.tmp/req004/
+**/.tmp/req005/
+**/.tmp/req007/
+/.local/req007/
+**/.env.req002*
+!**/.env.req002.example
+**/*.req002.secret

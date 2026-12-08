@@ -1,0 +1,41 @@
+<nav aria-label="Ruta de navegación" class="breadcrumbs"><a routerLink="/projects">Proyectos</a>
+  @if (projectId) { <span>/</span><a [routerLink]="['/projects', projectId, 'applications']">Aplicaciones</a> }
+  @if (applicationId) { <span>/</span><span>{{context()}}</span> }
+</nav>
+<header class="page-header"><div><p class="eyebrow">ADMINISTRACIÓN</p><h1>{{title}}</h1><p>{{context() || 'Organice las definiciones de sus pruebas.'}}</p></div>
+  <button (click)="edit(null)" [disabled]="busy()">Crear nuevo</button></header>
+@if (applicationId) { <nav class="tabs" aria-label="Aplicación"><a [routerLink]="['/projects',projectId,'applications',applicationId,'cases']">Casos</a><a [routerLink]="['/projects',projectId,'applications',applicationId,'environments']">Ambientes</a><a [routerLink]="['/projects',projectId,'executions']">Ejecuciones del proyecto</a></nav> }
+@if (error()) { <div role="alert" class="alert error">{{error()}} <button class="secondary" (click)="load()">Recargar lista</button></div> }
+@if (notice()) { <p role="status" class="alert">{{notice()}}</p> }
+@if (showForm()) {
+  <section class="card"><h2>{{editing() ? 'Editar definición actual' : 'Crear recurso'}}</h2>
+    @if (editing(); as item) { <p>Versión de bloqueo {{item.lockVersion}} @if (item.revision) { · Revisión {{item.revision}} }</p> }
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <div class="form-grid"><label>Código<input #codeInput formControlName="code" maxlength="80" required></label>
+      <label>{{kind === 'cases' ? 'Título' : 'Nombre'}}<input formControlName="name" maxlength="200" required></label></div>
+      @if (kind === 'environments') { <label>URL base (solo se almacena)<input formControlName="baseUrl" maxlength="2048" type="url" required></label> }
+      @if (kind === 'cases') { <label>Instrucciones<textarea formControlName="instructions" maxlength="8000" rows="5" required></textarea></label><label>Resultado esperado<textarea formControlName="expectedText" maxlength="1000" rows="3" required></textarea></label> }
+      @if (form.touched && form.invalid) { <p role="alert">Complete los campos obligatorios sin dejar solo espacios. Límites: código 80, nombre/título 200, URL 2048, instrucciones 8000, resultado esperado 1000 caracteres.</p> }
+      <div class="actions"><button [disabled]="busy() || form.invalid">{{busy() ? 'Guardando…' : 'Guardar'}}</button><button type="button" class="secondary" (click)="showForm.set(false)" [disabled]="busy()">Cerrar</button>
+        @if (editing()) { <button type="button" class="secondary" (click)="reloadEditing()">Descartar edición y recargar versión</button> }</div>
+    </form></section>
+}
+@if (kind === 'cases') {
+  <section class="card import"><h2>Importar desde Excel</h2><p>.xlsx · hasta 5 MiB · 1000 filas. Hoja Cases: caseCode, title, instructions, expectedText. Importación atómica: un error rechaza todo el archivo.</p><div class="actions"><button class="secondary" (click)="template()">Descargar plantilla</button><label class="file">Seleccionar Excel<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" [disabled]="busy()" (change)="upload($event)"></label></div>
+    @if (importErrors().length) { <p>Cero casos importados. Errores informados por el servidor:</p><ul>@for (message of importErrors(); track $index) { <li>{{message}}</li> }</ul> }</section>
+}
+<section class="card" [attr.aria-busy]="loading()"><div class="section-heading"><h2>Definiciones actuales</h2><button class="secondary" (click)="load()" [disabled]="loading()">Actualizar</button></div>
+@if (loading()) { <p role="status">Cargando… @if (page()) { La lista anterior puede estar desactualizada. }</p> }
+@if (page(); as result) {
+  @if (!result.items.length && !loading()) { <p class="empty">No hay recursos en esta página. Cree uno para comenzar.</p> }
+  <div class="table-wrap"><table><thead><tr><th>Código</th><th>{{kind === 'cases' ? 'Título' : 'Nombre'}}</th><th>Versión</th><th>Acciones</th></tr></thead><tbody>
+  @for (item of result.items; track item.id) { <tr><td>{{item.code}}</td><td>{{item.name}}</td><td>{{item.lockVersion}} @if (item.revision) { · rev. {{item.revision}} }</td><td><div class="actions">
+    @if (kind === 'projects') { <a [routerLink]="['/projects',item.id,'applications']">Abrir</a><a [routerLink]="['/projects',item.id,'executions']">Ejecuciones</a> }
+    @if (kind === 'applications') { <a [routerLink]="['/projects',projectId,'applications',item.id,'cases']">Casos y ambientes</a> }
+    @if (kind === 'cases') { <a [routerLink]="['/projects',projectId,'applications',applicationId,'cases',item.id,'run']">Ejecutar</a> }
+    <button class="secondary" (click)="edit(item)" [disabled]="busy()">Editar</button><button class="danger" (click)="confirmDelete(item)" [disabled]="busy()">Eliminar</button></div></td></tr> }
+  </tbody></table></div>
+  <footer class="pagination"><span>{{result.totalElements}} recursos · página {{result.page + 1}} de {{result.totalPages || 1}} · 20 por página · orden código, id</span><div class="actions"><button class="secondary" (click)="load(result.page - 1)" [disabled]="loading() || result.page === 0">Anterior</button><button class="secondary" (click)="load(result.page + 1)" [disabled]="loading() || result.page + 1 >= result.totalPages">Siguiente</button></div></footer>
+}
+</section>
+<dialog #deleteDialog aria-labelledby="delete-title"><h2 id="delete-title">¿Eliminar {{deleting()?.code}}?</h2><p>Esta operación no se puede deshacer. El servidor rechazará dependencias o versiones en conflicto.</p><div class="actions"><button class="danger" (click)="remove()" [disabled]="busy()">Confirmar eliminación</button><button autofocus class="secondary" (click)="deleteDialog.close()" [disabled]="busy()">Conservar</button></div></dialog>

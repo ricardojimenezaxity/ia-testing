@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd"
+                   logicalFilePath="req005-bootstrap/cluster.xml">
+    <!-- PostgreSQL role/database/ACL operations have no native Liquibase change type.
+         No business schemas or seed data. No destructive automatic rollback:
+         preserve the cluster on failure and reconcile tracked state before retrying.
+         CREATE DATABASE is deliberately a separate nontransactional changeset. -->
+    <preConditions onFail="HALT" onError="HALT">
+        <dbms type="postgresql"/>
+        <sqlCheck expectedResult="1"><![CDATA[
+            SELECT CASE WHEN current_database() = 'postgres' AND current_user = 'req005_admin'
+                AND current_setting('server_version_num')::int >= 180000
+                AND current_setting('server_version_num')::int < 190000
+                AND current_setting('log_statement') = 'none'
+                AND current_setting('log_min_error_statement') = 'panic'
+                AND current_setting('log_parameter_max_length_on_error') = '0'
+                THEN 1 ELSE 0 END
+        ]]></sqlCheck>
+    </preConditions>
+    <changeSet id="req005bootstrap-001-management-role" author="req005bootstrap">
+        <preConditions onFail="HALT" onError="HALT">
+            <sqlCheck expectedResult="0">SELECT count(*) FROM pg_catalog.pg_roles WHERE rolname = 'req005_management'</sqlCheck>
+        </preConditions>
+        <sql>CREATE ROLE req005_management LOGIN PASSWORD '${managementPassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS</sql>
+    </changeSet>
+    <changeSet id="req005bootstrap-002-evidence-role" author="req005bootstrap">
+        <preConditions onFail="HALT" onError="HALT">
+            <sqlCheck expectedResult="0">SELECT count(*) FROM pg_catalog.pg_roles WHERE rolname = 'req005_evidence'</sqlCheck>
+        </preConditions>
+        <sql>CREATE ROLE req005_evidence LOGIN PASSWORD '${evidencePassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS</sql>
+    </changeSet>
+    <changeSet id="req005bootstrap-003-execution-role" author="req005bootstrap">
+        <preConditions onFail="HALT" onError="HALT">
+            <sqlCheck expectedResult="0">SELECT count(*) FROM pg_catalog.pg_roles WHERE rolname = 'req005_execution'</sqlCheck>
+        </preConditions>
+        <sql>CREATE ROLE req005_execution LOGIN PASSWORD '${executionPassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS</sql>
+    </changeSet>
+    <changeSet id="req005bootstrap-004-management-database" author="req005bootstrap" runInTransaction="false">
+        <preConditions onFail="HALT" onError="HALT">
+            <sqlCheck expectedResult="0">SELECT count(*) FROM pg_catalog.pg_database WHERE datname = 'req005_management'</sqlCheck>
+        </preConditions>
+        <sql>CREATE DATABASE req005_management OWNER req005_management</sql>
+    </changeSet>
+    <changeSet id="req005bootstrap-005-management-connect" author="req005bootstrap">
+        <sql>REVOKE CONNECT, TEMPORARY ON DATABASE req005_management FROM PUBLIC; GRANT CONNECT, TEMPORARY ON DATABASE req005_management TO req005_management;</sql>
+    </changeSet>
+    <changeSet id="req005bootstrap-006-evidence-database" author="req005bootstrap" runInTransaction="false">
+        <preConditions onFail="HALT" onError="HALT">
+            <sqlCheck expectedResult="0">SELECT count(*) FROM pg_catalog.pg_database WHERE datname = 'req005_evidence'</sqlCheck>
+        </preConditions>
+        <sql>CREATE DATABASE req005_evidence OWNER req005_evidence</sql>
+    </changeSet>
+    <changeSet id="req005bootstrap-007-evidence-connect" author="req005bootstrap">
+        <sql>REVOKE CONNECT, TEMPORARY ON DATABASE req005_evidence FROM PUBLIC; GRANT CONNECT, TEMPORARY ON DATABASE req005_evidence TO req005_evidence;</sql>
+    </changeSet>
+    <changeSet id="req005bootstrap-008-execution-database" author="req005bootstrap" runInTransaction="false">
+        <preConditions onFail="HALT" onError="HALT">
+            <sqlCheck expectedResult="0">SELECT count(*) FROM pg_catalog.pg_database WHERE datname = 'req005_execution'</sqlCheck>
+        </preConditions>
+        <sql>CREATE DATABASE req005_execution OWNER req005_execution</sql>
+    </changeSet>
+    <changeSet id="req005bootstrap-009-execution-connect" author="req005bootstrap">
+        <sql>REVOKE CONNECT, TEMPORARY ON DATABASE req005_execution FROM PUBLIC; GRANT CONNECT, TEMPORARY ON DATABASE req005_execution TO req005_execution;</sql>
+    </changeSet>
+    <changeSet id="req005bootstrap-010-metadata-connect" author="req005bootstrap">
+        <sql>REVOKE CONNECT, TEMPORARY ON DATABASE postgres FROM PUBLIC; GRANT CONNECT ON DATABASE postgres TO req005_admin;</sql>
+    </changeSet>
+</databaseChangeLog>

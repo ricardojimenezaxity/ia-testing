@@ -1,0 +1,16 @@
+{
+  "profile": "TEST_ONLY_SYNTHETIC_ISSUER",
+  "project": "req007-test",
+  "issuer": "https://test-issuer:8443/realms/req007-test-only",
+  "jwksUri": "https://test-issuer:8443/realms/req007-test-only/certs",
+  "tokenEndpoint": "https://test-issuer:8443/realms/req007-test-only/token",
+  "userAudience": "req007-test-user",
+  "userClientId": "req007-test-spa",
+  "executionClientId": "req007-test-execution",
+  "nodeClientId": "req007-test-node",
+  "managementAudience": "req007-test-management",
+  "evidenceAudience": "req007-test-evidence",
+  "executionAudience": "req007-test-execution-api",
+  "identityIpv4": [],
+  "environmentId": null
+}

@@ -1,0 +1,164 @@
+openapi: 3.1.0
+info:
+  title: QA Automation Hub - Test Evidence
+  version: 1.0.0
+  description: >-
+    REQ-004 local aislado, sin autenticación. No exponer a redes compartidas.
+    Evidencias inmutables PNG; pertenencia por todos los identificadores de la ruta.
+    No se validan ejecuciones/casos contra otros servicios ni se autoriza por identidad.
+servers:
+  - url: http://127.0.0.1:9091
+security: []
+x-req006-authenticated-profile:
+  description: El perfil req006authenticated exige bearer para todas las operaciones; acceso global de usuarios y privilegios técnicos mínimos según portal-security-v1.md. security vacío describe solo perfiles aislados anteriores.
+  security:
+    - bearerAuth: []
+paths:
+  /api/v1/projects/{projectId}/executions/{executionId}/evidences:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ExecutionId'
+    post:
+      operationId: receiveEvidence
+      description: >-
+        Copia y valida el PNG, calcula tamaño/hash y confirma disponibilidad antes de responder.
+        Misma clave y caso/contenido/tipo equivalentes devuelve la referencia existente.
+        Mismo ámbito y clave con diferencias, PENDING o ERROR produce 409 sin sobrescritura.
+        Claves distintas no deduplican globalmente. El nombre del archivo no decide su destino.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { $ref: '#/components/schemas/ExternalId' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: PNG íntegro de hasta 5242880 bytes. }
+                caseId: { $ref: '#/components/schemas/ExternalId' }
+      responses:
+        '201':
+          description: Nueva evidencia AVAILABLE.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Evidence' }
+        '200':
+          description: Repetición idempotente de una evidencia AVAILABLE idéntica.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Evidence' }
+        default: { $ref: '#/components/responses/Error' }
+    get:
+      operationId: listEvidence
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: caseId
+          in: query
+          schema: { $ref: '#/components/schemas/ExternalId' }
+      responses:
+        '200':
+          description: Metadatos, incluidos estados de custodia; orden createdAt,id ascendente.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, size, totalElements, totalPages]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Evidence' } }
+                  page: { type: integer, minimum: 0 }
+                  size: { type: integer, minimum: 1, maximum: 100 }
+                  totalElements: { type: integer, format: int64, minimum: 0 }
+                  totalPages: { type: integer, minimum: 0 }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/executions/{executionId}/evidences/{evidenceId}:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ExecutionId'
+      - $ref: '#/components/parameters/EvidenceId'
+    get:
+      operationId: getEvidence
+      responses:
+        '200':
+          description: Metadatos sin ruta física ni clave interna de almacenamiento.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Evidence' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/projects/{projectId}/executions/{executionId}/evidences/{evidenceId}/content:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ExecutionId'
+      - $ref: '#/components/parameters/EvidenceId'
+    get:
+      operationId: downloadEvidence
+      description: Verifica integridad y disponibilidad antes de servir; no entrega parciales o corruptos.
+      responses:
+        '200':
+          description: Bytes originales del PNG verificado.
+          headers:
+            Content-Disposition:
+              description: Attachment con nombre seguro generado por servidor.
+              schema: { type: string }
+            X-Content-Type-Options:
+              schema: { type: string, const: nosniff }
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    ExecutionId: { name: executionId, in: path, required: true, schema: { $ref: '#/components/schemas/ExternalId' } }
+    EvidenceId: { name: evidenceId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error:
+      description: >-
+        Problem Details sin datos internos: 400 parámetros; 404 inexistente o ámbito distinto;
+        409 conflicto idempotente o estado no disponible; 413 tamaño; 415 formato/MIME;
+        422 PNG inválido; 500 error de custodia/infraestructura. Una respuesta de error no
+        implica atomicidad entre filesystem y BD; el servicio conserva estados recuperables.
+      headers:
+        X-Correlation-ID:
+          schema: { type: string, format: uuid }
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [type, title, status, detail, instance]
+            properties:
+              type: { type: string, format: uri-reference }
+              title: { type: string }
+              status: { type: integer, minimum: 400, maximum: 599 }
+              detail: { type: string }
+              instance: { type: string, format: uri-reference }
+  schemas:
+    ExternalId: { type: string, minLength: 1, maxLength: 80, pattern: '^[a-zA-Z0-9_-]{1,80}$' }
+    Evidence:
+      type: object
+      required: [id, projectId, executionId, mediaType, sizeBytes, sha256, state, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        executionId: { $ref: '#/components/schemas/ExternalId' }
+        caseId:
+          anyOf:
+            - $ref: '#/components/schemas/ExternalId'
+            - type: 'null'
+        mediaType: { type: string, const: image/png }
+        sizeBytes: { type: integer, format: int64, minimum: 1, maximum: 5242880 }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        state: { type: string, enum: [PENDING, AVAILABLE, ERROR] }
+        createdAt: { type: string, format: date-time }
+        availableAt: { type: [string, 'null'], format: date-time }
+        errorCode: { type: [string, 'null'], maxLength: 80 }

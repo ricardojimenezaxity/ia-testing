@@ -1,0 +1,16 @@
+{
+  "profile": "real",
+  "project": "req007",
+  "issuer": "https://appdev.fuller.com.mx/dev/auth/realms/omnicanal",
+  "jwksUri": "https://appdev.fuller.com.mx/dev/auth/realms/omnicanal/protocol/openid-connect/certs",
+  "tokenEndpoint": "https://appdev.fuller.com.mx/dev/auth/realms/omnicanal/protocol/openid-connect/token",
+  "userAudience": "account",
+  "userClientId": "omnicanal-web",
+  "executionClientId": "REQUIRED_EXECUTION_TECHNICAL_CLIENT_ID",
+  "nodeClientId": "REQUIRED_NODE_TECHNICAL_CLIENT_ID",
+  "managementAudience": "REQUIRED_MANAGEMENT_TECHNICAL_AUDIENCE",
+  "evidenceAudience": "REQUIRED_EVIDENCE_TECHNICAL_AUDIENCE",
+  "executionAudience": "REQUIRED_EXECUTION_TECHNICAL_AUDIENCE",
+  "identityIpv4": [],
+  "environmentId": "REQUIRED_EXISTING_ENVIRONMENT_UUID"
+}

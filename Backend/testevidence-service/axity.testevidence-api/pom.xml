@@ -7,8 +7,17 @@
     <version>1.0.0</version>
   </parent>
   <artifactId>testevidence-api</artifactId>
+  <properties>
+    <start-class>com.axity.testevidence.Application</start-class>
+  </properties>
 
   <dependencies>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId></dependency>
+    <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-liquibase</artifactId>
+    </dependency>
     <dependency>
       <groupId>com.axity</groupId>
       <artifactId>testevidence-facade</artifactId>
@@ -17,6 +26,13 @@
   </dependencies>
 
   <profiles>
+    <profile>
+      <id>req004</id>
+      <properties>
+        <spring.profiles.active>req004</spring.profiles.active>
+        <start-class>com.axity.testevidence.api.v1.Req004Application</start-class>
+      </properties>
+    </profile>
     <profile>
       <id>local</id>
       <activation>
@@ -58,6 +74,7 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
         <configuration>
+          <mainClass>${start-class}</mainClass>
           <profiles>
             <profile>local</profile>
             <profile>development</profile>

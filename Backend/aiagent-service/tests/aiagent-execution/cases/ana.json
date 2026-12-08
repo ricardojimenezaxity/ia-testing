@@ -1,0 +1,1 @@
+{"schemaVersion":1,"executionId":"ana-positive","caseId":"ana","environmentId":"synthetic","instructions":"Abre el destino autorizado, escribe Ana en el campo Nombre y pulsa Enviar.","expected":[{"kind":"semanticTextEquals","target":{"role":"status","occurrence":"unique"},"value":"Hola, Ana."}]}

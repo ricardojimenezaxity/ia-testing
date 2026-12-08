@@ -1,0 +1,50 @@
+# Solo conectar management/execution/evidence con perfil req006authenticated.
+# No conectar ni publicar los perfiles aislados REQ-003/004/005.
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+    server_tokens off;
+    client_max_body_size 6m;
+    resolver 127.0.0.11 valid=30s ipv6=off;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options DENY always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' ${KEYCLOAK_ORIGIN}; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json;
+    gzip_min_length 1024;
+
+    location ~ ^/management(/api/v1/(?:projects(?:/.*)?|case-import-template))$ {
+        set $management_backend management:9090;
+        proxy_pass http://$management_backend$1$is_args$args;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization $http_authorization;
+        proxy_redirect off;
+    }
+    location ~ ^/execution(/api/v1/projects/[^/]+/executions(?:/.*)?)$ {
+        set $execution_backend execution:9092;
+        proxy_pass http://$execution_backend$1$is_args$args;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization $http_authorization;
+        proxy_redirect off;
+    }
+    location ~ ^/evidence(/api/v1/projects/[^/]+/executions/[^/]+/evidences(?:/.*)?)$ {
+        limit_except GET { deny all; }
+        set $evidence_backend evidence:9091;
+        proxy_pass http://$evidence_backend$1$is_args$args;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization $http_authorization;
+        proxy_redirect off;
+    }
+    location ~ ^/(management|execution|evidence|api|internal)(/|$) { return 404; }
+    location = /assets/app-config.json {
+        expires -1;
+        try_files $uri =404;
+    }
+    location ~ \.(js|css)$ { expires 1y; try_files $uri =404; }
+    location / { try_files $uri $uri/ /index.html; }
+}

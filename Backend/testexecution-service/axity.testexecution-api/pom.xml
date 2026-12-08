@@ -7,8 +7,13 @@
     <version>1.0.0</version>
   </parent>
   <artifactId>testexecution-api</artifactId>
+  <properties><start-class>com.axity.testexecution.Application</start-class></properties>
 
   <dependencies>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId></dependency>
+    <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-liquibase</artifactId></dependency>
+    <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>runtime</scope></dependency>
     <dependency>
       <groupId>com.axity</groupId>
       <artifactId>testexecution-facade</artifactId>
@@ -58,6 +63,7 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
         <configuration>
+          <mainClass>${start-class}</mainClass>
           <profiles>
             <profile>local</profile>
             <profile>development</profile>

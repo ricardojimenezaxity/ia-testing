@@ -7,6 +7,9 @@
     <version>1.0.0</version>
   </parent>
   <artifactId>testexecution-model</artifactId>
+  <dependencies>
+    <dependency><groupId>com.axity</groupId><artifactId>testexecution-commons</artifactId><version>${project.parent.version}</version></dependency>
+  </dependencies>
   <build>
     <plugins>
       <plugin>

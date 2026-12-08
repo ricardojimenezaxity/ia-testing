@@ -1,0 +1,8 @@
+FROM eclipse-temurin:21-jre@sha256:6685f53f44eb3e4878625c6995e05384066e9d400df2eb18fcc7888740492ec7
+WORKDIR /app
+ARG JAR_FILE=axity.testevidence-api/.tmp/req006/build/testevidence-api-1.0.0.jar
+COPY ${JAR_FILE} /app/service.jar
+USER 10001:10001
+ENV LOADER_MAIN=com.axity.testevidence.api.req006.Req006Application
+ENTRYPOINT ["java","-cp","/app/service.jar","org.springframework.boot.loader.launch.PropertiesLauncher"]
+CMD ["--spring.profiles.active=req006authenticated"]

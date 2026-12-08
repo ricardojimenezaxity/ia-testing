@@ -1,0 +1,81 @@
+name: req002
+x-isolation: &isolation
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 256
+  cpus: 1.0
+  mem_limit: 1g
+  init: true
+  restart: "no"
+  tmpfs:
+    - /run/req002:rw,nosuid,nodev,noexec,size=1048576,uid=0,gid=0,mode=0755
+    - /tmp:rw,nosuid,nodev,size=268435456,uid=1000,gid=1000,mode=1700
+services:
+  playwright-mcp:
+    <<: *isolation
+    build:
+      context: ../mcp/playwright-mcp
+      dockerfile: Dockerfile
+    networks: [browser-private]
+    command: ["--host", "0.0.0.0", "--port", "8931", "--allowed-hosts", "playwright-mcp:8931", "--allowed-origins", "http://test-fixture:8080", "--isolated", "--block-service-workers", "--image-responses", "allow", "--output-dir", "/tmp/output", "--output-max-size", "16777216", "--viewport-size", "800x600", "--timeout-action", "3000", "--timeout-navigation", "4000", "--idle-timeout", "30000", "--no-webmcp"]
+    shm_size: 256m
+    environment:
+      HOME: /tmp
+  test-fixture:
+    <<: *isolation
+    networks: [browser-private]
+    build:
+      context: ..
+      dockerfile: mcp/playwright-mcp/Dockerfile.fixture
+    mem_limit: 128m
+    pids_limit: 32
+  aiagent:
+    <<: *isolation
+    networks: [browser-private, proxy-link]
+    build:
+      context: ..
+      dockerfile: Backend/aiagent-service/Dockerfile.req002
+    environment:
+      NODE_USE_ENV_PROXY: "1"
+      HTTPS_PROXY: http://egress-proxy:3128
+      NO_PROXY: playwright-mcp,test-fixture
+      NODE_EXTRA_CA_CERTS: /run/req002/ca.pem
+    tmpfs:
+      - /run/req002:rw,nosuid,nodev,noexec,size=1048576,uid=0,gid=0,mode=0755
+      - /tmp:rw,nosuid,nodev,size=33554432,uid=1000,gid=1000,mode=1700
+      - /workspace/Backend/aiagent-service/.tmp/req002/evidence:rw,nosuid,nodev,noexec,size=33554432,uid=1000,gid=1000,mode=1700
+    mem_limit: 512m
+  egress-proxy:
+    <<: *isolation
+    build:
+      context: .
+      dockerfile: Dockerfile.req002-proxy
+    networks: [proxy-link, proxy-outbound]
+    mem_limit: 256m
+    pids_limit: 64
+  mock-litellm:
+    <<: *isolation
+    profiles: [mock]
+    image: req002-aiagent
+    networks: [proxy-outbound]
+    working_dir: /workspace/Backend/aiagent-service
+    command: [node, .tmp/req002/build/tests/aiagent-execution/tls-mock.js]
+    mem_limit: 128m
+networks:
+  browser-private:
+    internal: true
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  proxy-link:
+    internal: true
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  proxy-outbound:
+    internal: true
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated

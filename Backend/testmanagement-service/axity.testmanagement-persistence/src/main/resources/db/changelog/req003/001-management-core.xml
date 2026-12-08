@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+                   logicalFilePath="db/changelog/req003/001-management-core.xml">
+    <preConditions onFail="HALT" onError="HALT">
+        <dbms type="postgresql"/>
+    </preConditions>
+
+    <!-- PostgreSQL 18. Sin datos iniciales, roles, historial ni tablas de importacion.
+         UUID y revision son responsabilidad de la aplicacion; lock_version usa @Version.
+         Recuperacion hacia adelante: no ejecutar rollback automatico sobre datos persistentes.
+         Los cambios nativos pueden generar DROP TABLE al solicitar rollback a Liquibase.
+         SQL limitado a CREATE SCHEMA y CHECK, no disponibles como cambios nativos Community. -->
+    <changeSet id="req003-000-schema" author="qa-automation-hub">
+        <preConditions onFail="HALT" onError="HALT">
+            <sqlCheck expectedResult="0">SELECT count(*) FROM pg_catalog.pg_namespace WHERE nspname = 'management'</sqlCheck>
+        </preConditions>
+        <comment>Crear esquema propietario; detener ante un esquema preexistente no registrado, sin adoptar objetos silenciosamente.</comment>
+        <sql>CREATE SCHEMA management;</sql>
+    </changeSet>
+
+    <changeSet id="req003-001-project" author="qa-automation-hub">
+        <createTable schemaName="management" tableName="project">
+            <column name="id" type="uuid">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_project"/>
+            </column>
+            <column name="code" type="varchar(80)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lock_version" type="bigint" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint schemaName="management" tableName="project" columnNames="code" constraintName="uq_project_code"/>
+        <sql>
+            ALTER TABLE management.project
+                ADD CONSTRAINT ck_project_code CHECK (char_length(btrim(code)) &gt; 0 AND code = btrim(code)),
+                ADD CONSTRAINT ck_project_name CHECK (char_length(btrim(name)) &gt; 0),
+                ADD CONSTRAINT ck_project_lock_version CHECK (lock_version &gt;= 0);
+        </sql>
+    </changeSet>
+
+    <changeSet id="req003-002-application" author="qa-automation-hub">
+        <createTable schemaName="management" tableName="application">
+            <column name="id" type="uuid">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_application"/>
+            </column>
+            <column name="project_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="code" type="varchar(80)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lock_version" type="bigint" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableSchemaName="management" baseTableName="application" baseColumnNames="project_id"
+                                 referencedTableSchemaName="management" referencedTableName="project" referencedColumnNames="id"
+                                 constraintName="fk_application_project" onDelete="RESTRICT" onUpdate="RESTRICT"/>
+        <addUniqueConstraint schemaName="management" tableName="application" columnNames="project_id, code" constraintName="uq_application_project_code"/>
+        <sql>
+            ALTER TABLE management.application
+                ADD CONSTRAINT ck_application_code CHECK (char_length(btrim(code)) &gt; 0 AND code = btrim(code)),
+                ADD CONSTRAINT ck_application_name CHECK (char_length(btrim(name)) &gt; 0),
+                ADD CONSTRAINT ck_application_lock_version CHECK (lock_version &gt;= 0);
+        </sql>
+    </changeSet>
+
+    <changeSet id="req003-003-environment" author="qa-automation-hub">
+        <createTable schemaName="management" tableName="environment">
+            <column name="id" type="uuid">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_environment"/>
+            </column>
+            <column name="application_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="code" type="varchar(80)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="base_url" type="varchar(2048)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lock_version" type="bigint" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableSchemaName="management" baseTableName="environment" baseColumnNames="application_id"
+                                 referencedTableSchemaName="management" referencedTableName="application" referencedColumnNames="id"
+                                 constraintName="fk_environment_application" onDelete="RESTRICT" onUpdate="RESTRICT"/>
+        <addUniqueConstraint schemaName="management" tableName="environment" columnNames="application_id, code" constraintName="uq_environment_application_code"/>
+        <sql>
+            ALTER TABLE management.environment
+                ADD CONSTRAINT ck_environment_code CHECK (char_length(btrim(code)) &gt; 0 AND code = btrim(code)),
+                ADD CONSTRAINT ck_environment_name CHECK (char_length(btrim(name)) &gt; 0),
+                ADD CONSTRAINT ck_environment_base_url CHECK (char_length(btrim(base_url)) &gt; 0),
+                ADD CONSTRAINT ck_environment_lock_version CHECK (lock_version &gt;= 0);
+        </sql>
+    </changeSet>
+
+    <changeSet id="req003-004-test-case" author="qa-automation-hub">
+        <createTable schemaName="management" tableName="test_case">
+            <column name="id" type="uuid">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_test_case"/>
+            </column>
+            <column name="application_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="code" type="varchar(80)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="instructions" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expected_text" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="revision" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lock_version" type="bigint" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableSchemaName="management" baseTableName="test_case" baseColumnNames="application_id"
+                                 referencedTableSchemaName="management" referencedTableName="application" referencedColumnNames="id"
+                                 constraintName="fk_test_case_application" onDelete="RESTRICT" onUpdate="RESTRICT"/>
+        <addUniqueConstraint schemaName="management" tableName="test_case" columnNames="application_id, code" constraintName="uq_test_case_application_code"/>
+        <sql>
+            ALTER TABLE management.test_case
+                ADD CONSTRAINT ck_test_case_code CHECK (char_length(btrim(code)) &gt; 0 AND code = btrim(code)),
+                ADD CONSTRAINT ck_test_case_title CHECK (char_length(btrim(title)) &gt; 0),
+                ADD CONSTRAINT ck_test_case_instructions CHECK (char_length(instructions) BETWEEN 1 AND 8000 AND char_length(btrim(instructions)) &gt; 0),
+                ADD CONSTRAINT ck_test_case_expected_text CHECK (char_length(expected_text) BETWEEN 1 AND 1000 AND char_length(btrim(expected_text)) &gt; 0),
+                ADD CONSTRAINT ck_test_case_revision CHECK (revision &gt;= 1),
+                ADD CONSTRAINT ck_test_case_lock_version CHECK (lock_version &gt;= 0);
+        </sql>
+    </changeSet>
+</databaseChangeLog>

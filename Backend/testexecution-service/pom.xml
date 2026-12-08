@@ -14,6 +14,7 @@
   <description>testexecution, generado con Spring Boot 4</description>
 
   <properties>
+    <req005.build.directory>target</req005.build.directory>
     <java.version>21</java.version>
     <maven-eclipse-plugin.version>3.13.0</maven-eclipse-plugin.version>
     <jacoco.version>0.8.16</jacoco.version>
@@ -146,6 +147,7 @@
   </dependencies>
 
   <build>
+    <directory>${req005.build.directory}</directory>
     <resources>
       <resource>
         <directory>src/main/resources</directory>

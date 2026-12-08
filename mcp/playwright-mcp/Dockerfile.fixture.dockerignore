@@ -1,0 +1,5 @@
+**
+!mcp/
+!mcp/playwright-mcp/
+!mcp/playwright-mcp/fixture/
+!mcp/playwright-mcp/fixture/**

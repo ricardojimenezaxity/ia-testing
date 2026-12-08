@@ -1,0 +1,48 @@
+name: req001
+x-isolation: &isolation
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 256
+  cpus: 1.0
+  mem_limit: 1g
+  init: true
+  restart: "no"
+  networks: [req001-private]
+  tmpfs:
+    - /run/req001:rw,nosuid,nodev,noexec,size=1048576,uid=0,gid=0,mode=0755
+    - /tmp:rw,nosuid,nodev,size=268435456,uid=1000,gid=1000,mode=1700
+services:
+  playwright-mcp:
+    <<: *isolation
+    build:
+      context: ../mcp/playwright-mcp
+      dockerfile: Dockerfile
+    command: ["--host", "0.0.0.0", "--port", "8931", "--allowed-hosts", "playwright-mcp:8931", "--allowed-origins", "http://test-fixture:8080", "--isolated", "--block-service-workers", "--image-responses", "allow", "--output-dir", "/tmp/output", "--output-max-size", "16777216", "--viewport-size", "800x600", "--timeout-action", "3000", "--timeout-navigation", "4000", "--idle-timeout", "30000", "--no-webmcp"]
+    shm_size: 256m
+    environment:
+      HOME: /tmp
+  mcp-validation-client:
+    <<: *isolation
+    build:
+      context: ..
+      dockerfile: mcp/playwright-mcp/Dockerfile.client
+    tmpfs:
+      - /run/req001:rw,nosuid,nodev,noexec,size=1048576,uid=0,gid=0,mode=0755
+      - /tmp:rw,nosuid,nodev,size=33554432,uid=1000,gid=1000,mode=1700
+      - /workspace/Backend/aiagent-service/.tmp/req001/evidence:rw,nosuid,nodev,noexec,size=33554432,uid=1000,gid=1000,mode=1700
+    mem_limit: 512m
+  test-fixture:
+    <<: *isolation
+    build:
+      context: ..
+      dockerfile: mcp/playwright-mcp/Dockerfile.fixture
+    mem_limit: 128m
+    pids_limit: 32
+networks:
+  req001-private:
+    internal: true
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated

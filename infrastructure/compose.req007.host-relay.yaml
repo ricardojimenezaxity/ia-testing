@@ -1,0 +1,4 @@
+# Explicit host relay fallback: never reserve the same loopback port in Docker.
+services:
+  portal:
+    ports: !reset []

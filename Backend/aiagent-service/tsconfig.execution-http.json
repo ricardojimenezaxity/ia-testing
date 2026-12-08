@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.mcp-validation.json",
+  "compilerOptions": { "outDir": ".tmp/req005/build" },
+  "include": ["src/api/execution-http/**/*.ts", "src/facade/execution-http/**/*.ts", "src/services/execution-http/**/*.ts", "tests/execution-http/**/*.ts"]
+}
